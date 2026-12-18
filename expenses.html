@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="theme-color" content="#0f766e"/>
+<title>المصروفات والتقارير — محل المنظفات</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="stylesheet" href="app.css"/>
+<script src="app.js"></script>
+<script src="chart.min.js" onerror="window._chartJsFailed=true"></script>
+<script src="xlsx.min.js" onerror="window._xlsxFailed=true"></script>
+</head>
+<body>
+<a class="skip-link" href="#mainContent">تخطَّ إلى المحتوى</a>
+<aside class="sidebar" aria-label="الشريط الجانبي">
+  <div class="sb-brand"><span class="logo" aria-hidden="true">🧴</span><h2 id="sbBrand">محل المنظفات</h2><p id="sbSub">نظام إدارة المبيعات</p></div>
+  <nav class="sb-nav" aria-label="التنقل الرئيسي">
+    <a href="index.html"    class="nav-link"><span class="ni" aria-hidden="true">🏠</span> لوحة التحكم</a>
+    <a href="sales.html"    class="nav-link"><span class="ni" aria-hidden="true">🛒</span> المبيعات</a>
+    <a href="products.html" class="nav-link"><span class="ni" aria-hidden="true">📦</span> المنتجات والواردات</a>
+    <a href="expenses.html" class="nav-link active" aria-current="page"><span class="ni" aria-hidden="true">💸</span> المصروفات والتقارير</a>
+    <a href="settings.html" class="nav-link"><span class="ni" aria-hidden="true">⚙️</span> الإعدادات</a>
+  </nav>
+  <div class="sb-foot"><button type="button" data-action="backup" class="btn bgh bblk bsm">💾 نسخ احتياطي</button></div>
+</aside>
+
+<main class="main" id="mainContent" tabindex="-1">
+  <div class="topbar">
+    <div><div class="tb-title">💸 المصروفات والتقارير</div><div class="tb-sub" id="pgSub">—</div></div>
+    <div class="tb-right">
+      <label class="sr-only" for="monthPicker">اختر الشهر</label>
+      <input type="month" id="monthPicker" class="fi" style="width:155px"/>
+      <button type="button" class="btn bgh"   data-action="print-monthly">🖨️ شهري</button>
+      <button type="button" class="btn bgh"   data-action="print-daily">🖨️ يومي</button>
+      <button type="button" class="btn bg-am" data-action="export">📥 Excel</button>
+      <button type="button" class="btn bg-rd" data-action="new-exp">➕ مصروف جديد</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- بطاقات الملخص — Skeleton أثناء التحميل -->
+    <section class="grid4 gap3 mb4" id="summaryCards" aria-label="ملخص الشهر" aria-live="polite" aria-busy="true">
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+    </section>
+
+    <!-- الرسوم -->
+    <div class="grid12 gap3 mb4">
+      <section class="gc8 card" aria-labelledby="hChartSales">
+        <div class="card-head">
+          <h3 id="hChartSales">📈 المبيعات اليومية</h3>
+          <span class="bdg bt2" id="chartMonthLbl"></span>
+        </div>
+        <canvas id="chartSales" height="100" role="img" aria-label="رسم بياني للمبيعات والأرباح اليومية خلال الشهر">رسم بياني للمبيعات اليومية</canvas>
+      </section>
+      <section class="gc4 card" aria-labelledby="hChartExp">
+        <div class="card-head"><h3 id="hChartExp">🥧 توزيع المصروفات</h3></div>
+        <canvas id="chartExp" height="220" role="img" aria-label="رسم دائري لتوزيع المصروفات حسب البند">رسم دائري لتوزيع المصروفات</canvas>
+        <div id="expLegend" style="margin-top:12px;display:flex;flex-direction:column;gap:5px"></div>
+      </section>
+    </div>
+
+    <!-- مقارنة الشهور -->
+    <section class="card mb4" aria-labelledby="hChartCompare">
+      <div class="card-head"><h3 id="hChartCompare">📊 مقارنة آخر 6 شهور</h3></div>
+      <canvas id="chartCompare" height="90" role="img" aria-label="رسم بياني لمقارنة المبيعات والمصروفات وصافي الربح لآخر ستة شهور">رسم مقارنة آخر ستة شهور</canvas>
+    </section>
+
+    <!-- التبويبات -->
+    <div id="tabsWrap2">
+      <div class="tabs" role="tablist" aria-label="تقارير المصروفات والمبيعات">
+        <button type="button" class="tab" role="tab" id="tab-tExp"  aria-controls="tExp"  aria-selected="true"  data-tab="tExp">💸 المصروفات</button>
+        <button type="button" class="tab" role="tab" id="tab-tTop"  aria-controls="tTop"  aria-selected="false" tabindex="-1" data-tab="tTop">🏆 أفضل المنتجات</button>
+        <button type="button" class="tab" role="tab" id="tab-tHour" aria-controls="tHour" aria-selected="false" tabindex="-1" data-tab="tHour">⏰ ساعات الذروة</button>
+      </div>
+      <div class="tab-pane" id="tExp"  role="tabpanel" aria-labelledby="tab-tExp"><div id="expTable" aria-live="polite"></div></div>
+      <div class="tab-pane" id="tTop"  role="tabpanel" aria-labelledby="tab-tTop"><div id="topProds" aria-live="polite"></div></div>
+      <div class="tab-pane" id="tHour" role="tabpanel" aria-labelledby="tab-tHour">
+        <section class="card" style="margin-top:16px" aria-labelledby="hChartHour">
+          <div class="card-head"><h3 id="hChartHour">⏰ توزيع المبيعات على مدار اليوم</h3></div>
+          <canvas id="chartHour" height="100" role="img" aria-label="رسم بياني لتوزيع المبيعات على ساعات اليوم">رسم ساعات الذروة</canvas>
+        </section>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+// ── State ──────────────────────────────────────────────────
+let allExps = [], allSales = [], selMonth = '';
+let chartSalesInst = null, chartExpInst = null, chartCompInst = null, chartHourInst = null;
+let renderSeq = 0;
+
+// ── Helpers ────────────────────────────────────────────────
+const esc = v => escapeHtml(String(v ?? ''));
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+const r2  = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
+const hasChart = () => typeof Chart !== 'undefined';
+
+// الربح الفعلي: total_profit أصلًا بعد الخصم، نطرح ربح المرتجعات فقط.
+// المبيعات الفعلية: net_amount (أو final_amount للبيانات القديمة) − returned_amount.
+const saleNet    = s => num(s.net_amount ?? s.final_amount) - num(s.returned_amount);
+const saleProfit = s => num(s.total_profit) - num(s.returned_profit);
+
+// دالة واحدة لكل الإجماليات — بدل تكرار reduce في كل مكان
+function totals(sales = [], exps = []) {
+  const t = { count: sales.length, gross: 0, discount: 0, returnedAmount: 0,
+              net: 0, returnedProfit: 0, profit: 0, expenses: 0, netProfit: 0 };
+  for (const s of sales) {
+    t.gross          += num(s.total_amount);
+    t.discount       += num(s.discount);
+    t.returnedAmount += num(s.returned_amount);
+    t.net            += saleNet(s);
+    t.returnedProfit += num(s.returned_profit);
+    t.profit         += saleProfit(s);
+  }
+  for (const e of exps) t.expenses += num(e.amount);
+  t.netProfit = t.profit - t.expenses;
+  return t;
+}
+
+const inMonth = (d, key) => !!d && String(d).slice(0, 7) === key;
+const monthSalesOf = key => allSales.filter(s => inMonth(s.date, key));
+const monthExpsOf  = key => allExps.filter(e => inMonth(e.date, key));
+
+// monthRange(y,m) من app.js إن وُجدت، مع بديل محلي آمن
+function monthInfo(y, m) {
+  let start = null, days = new Date(y, m, 0).getDate();
+  if (typeof monthRange === 'function') {
+    try {
+      const r = monthRange(y, m);
+      const s = String((r && (r.start ?? r[0])) || '').slice(0, 10);
+      const e = String((r && (r.end   ?? r[1])) || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) start = s;
+      // نهاية شاملة داخل نفس الشهر فقط؛ غير ذلك نحسب محليًا
+      if (/^\d{4}-\d{2}-\d{2}$/.test(e) && e.slice(0, 7) === s.slice(0, 7)) {
+        days = parseInt(e.slice(8, 10), 10) || days;
+      }
+    } catch (_) { /* بديل محلي */ }
+  }
+  if (!start) start = `${y}-${String(m).padStart(2, '0')}-01`;
+  return { start, days };
+}
+
+// ألوان مولّدة لأي عدد أقسام
+const colorFor = (i, n) => `hsl(${Math.round((i * 360) / Math.max(n, 1))}, 65%, 42%)`;
+
+function chartTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return { isDark,
+    gc: isDark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)',
+    tc: isDark ? '#a8b8cc' : '#52657d',
+    lc: isDark ? '#cbd5e1' : '#334155' };
+}
+
+// Chart guard حول الرسوم فقط: غياب Chart يعرض رسالة مكان الرسم ولا يوقف باقي الصفحة
+function chartReady(canvasId) {
+  const c = document.getElementById(canvasId);
+  if (!c) return false;
+  let fb = c.parentNode.querySelector(':scope > .chart-fallback');
+  if (hasChart()) {
+    if (fb) fb.remove();
+    c.style.display = '';
+    return true;
+  }
+  c.style.display = 'none';
+  if (!fb) {
+    fb = document.createElement('div');
+    fb.className = 'chart-fallback';
+    fb.setAttribute('role', 'status');
+    fb.textContent = '📶 تعذّر تحميل الرسم البياني — باقي البيانات ظاهرة بالأسفل';
+    c.parentNode.insertBefore(fb, c);
+  }
+  return false;
+}
+function destroyChart(inst) { try { if (inst) inst.destroy(); } catch (_) {} return null; }
+
+// خطأ مرئي بدل Skeleton لا ينتهي
+function showLoadError(err) {
+  const msg = esc(err && err.message ? err.message : err || 'خطأ غير معروف');
+  const box = `<div class="load-error" role="alert" style="grid-column:1/-1">
+      <span aria-hidden="true">⚠️</span>
+      <span>تعذّر تحميل البيانات: ${msg}</span>
+      <button type="button" class="btn bg-rd bsm" data-action="retry">إعادة المحاولة</button>
+    </div>`;
+  const cards = document.getElementById('summaryCards');
+  cards.innerHTML = box;
+  cards.setAttribute('aria-busy', 'false');
+  document.getElementById('expTable').innerHTML = box;
+  document.getElementById('topProds').innerHTML = box;
+  document.getElementById('pgSub').textContent = 'حدث خطأ أثناء التحميل';
+  if (typeof toast === 'function') toast('خطأ في تحميل البيانات: ' + (err && err.message ? err.message : err), 'error');
+}
+
+// ── INIT ───────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  selMonth = todayStr().slice(0, 7); // todayStr محلي (القاهرة) من app.js
+  document.getElementById('monthPicker').value = selMonth;
+  document.getElementById('monthPicker').addEventListener('change', onMonthChange);
+  if (typeof initTabs === 'function') initTabs(document.getElementById('tabsWrap2'));
+  syncTabAria();
+  document.querySelectorAll('#tabsWrap2 .tab').forEach(t => {
+    t.addEventListener('click', syncTabAria);
+    t.addEventListener('keydown', onTabKey);
+  });
+  await loadAll();
+});
+
+function syncTabAria() {
+  document.querySelectorAll('#tabsWrap2 .tab').forEach(t => {
+    const on = t.classList.contains('active');
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+    t.tabIndex = on ? 0 : -1;
+  });
+}
+function onTabKey(e) {
+  const tabs = [...document.querySelectorAll('#tabsWrap2 .tab')];
+  const i = tabs.indexOf(e.currentTarget);
+  let j = null;
+  if (e.key === 'ArrowLeft')  j = (i + 1) % tabs.length;   // RTL: يسار = التالي بصريًا
+  if (e.key === 'ArrowRight') j = (i - 1 + tabs.length) % tabs.length;
+  if (e.key === 'Home') j = 0;
+  if (e.key === 'End')  j = tabs.length - 1;
+  if (j === null) return;
+  e.preventDefault();
+  tabs[j].focus();
+  tabs[j].click();
+}
+
+// أزرار بدون onclick بقيم مستخدم — delegation بـ data-action
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const a = btn.dataset.action;
+  try {
+    if (a === 'backup')        { if (typeof Backup !== 'undefined') await Backup.export(); }
+    else if (a === 'print-monthly') await printReport('monthly');
+    else if (a === 'print-daily')   await printReport('daily');
+    else if (a === 'export')   exportXL();
+    else if (a === 'new-exp')  openExpForm();
+    else if (a === 'retry')    await loadAll();
+    else if (a === 'del-exp')  await delExp(btn.dataset.id);
+  } catch (err) {
+    toast('حدث خطأ: ' + (err && err.message ? err.message : err), 'error');
+  }
+});
+
+// ── loadAll ────────────────────────────────────────────────
+async function loadAll() {
+  document.getElementById('summaryCards').setAttribute('aria-busy', 'true');
+  try {
+    [allExps, allSales] = await Promise.all([Expenses.getAll(), Sales.getAll()]);
+    await renderAll();
+  } catch (e) {
+    showLoadError(e);
+  } finally {
+    document.getElementById('summaryCards').setAttribute('aria-busy', 'false');
+  }
+}
+
+async function onMonthChange() {
+  selMonth = document.getElementById('monthPicker').value;
+  try { await renderAll(); } catch (e) { showLoadError(e); }
+}
+
+// ── renderAll (async — كان await داخل دالة غير async) ─────
+async function renderAll() {
+  const seq = ++renderSeq;
+  if (!/^\d{4}-\d{2}$/.test(selMonth || '')) {
+    showLoadError(new Error('اختر شهرًا صحيحًا'));
+    return;
+  }
+  const [y, m] = selMonth.split('-').map(Number);
+  const { days: daysInMonth } = monthInfo(y, m);
+  const mSales = monthSalesOf(selMonth);
+  const mExps  = monthExpsOf(selMonth);
+  const t = totals(mSales, mExps);
+
+  document.getElementById('pgSub').textContent =
+    new Date(y, m - 1, 1).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+  document.getElementById('chartMonthLbl').textContent = selMonth;
+
+  // البطاقات والجداول أولًا — تظهر حتى لو غاب Chart أو تأخرت البنود
+  renderSummaryCards(t);
+  renderExpTable(mExps, t);
+  renderChartSales(mSales, y, m, daysInMonth);
+  renderChartExp(mExps, t);
+  renderChartCompare();
+  renderChartHour(mSales);
+
+  // بنود الفواتير لأفضل المنتجات
+  const topDiv = document.getElementById('topProds');
+  topDiv.innerHTML = '<p class="c-mu fs12" style="text-align:center;padding:30px" role="status">جارٍ تحميل أفضل المنتجات…</p>';
+  try {
+    const mItems = await SaleItems.bySaleIds([...new Set(mSales.map(s => s.id))]);
+    if (seq !== renderSeq) return; // تغيّر الشهر أثناء التحميل
+    renderTopProds(mSales, mItems, t);
+  } catch (e) {
+    if (seq !== renderSeq) return;
+    topDiv.innerHTML = `<div class="load-error" role="alert"><span aria-hidden="true">⚠️</span>
+      <span>تعذّر تحميل أفضل المنتجات: ${esc(e && e.message ? e.message : e)}</span>
+      <button type="button" class="btn bg-rd bsm" data-action="retry">إعادة المحاولة</button></div>`;
+  }
+}
+
+// ── بطاقات الملخص ──────────────────────────────────────────
+function renderSummaryCards(t) {
+  document.getElementById('summaryCards').innerHTML = [
+    { ic: '🧾', lbl: 'فواتير الشهر',     val: t.count,              cls: '',                        suf: 'فاتورة' },
+    { ic: '💰', lbl: 'المبيعات الفعلية', val: fCurrency(t.net),     cls: 'c-tl',                    suf: '' },
+    { ic: '💸', lbl: 'إجمالي المصروفات', val: fCurrency(t.expenses), cls: 'c-rd',                   suf: '' },
+    { ic: '📈', lbl: 'صافي الربح',       val: fCurrency(t.netProfit), cls: t.netProfit >= 0 ? 'c-gr' : 'c-rd', suf: '' },
+  ].map(c => `
+    <div class="card f-c" style="padding:16px;text-align:center">
+      <div style="font-size:26px" aria-hidden="true">${esc(c.ic)}</div>
+      <div style="font-size:17px;font-weight:900;margin:5px 0" class="${esc(c.cls)}">
+        ${esc(c.val)}${c.suf ? `<span style="font-size:12px;font-weight:400;margin-right:3px">${esc(c.suf)}</span>` : ''}
+      </div>
+      <div class="fs12 c-mu">${esc(c.lbl)}</div>
+    </div>`).join('');
+}
+// ── مبيعات يومية (فعلية: بعد الخصم والمرتجعات) ───────────
+function renderChartSales(mSales, y, m, days) {
+  chartSalesInst = destroyChart(chartSalesInst);
+  if (!chartReady('chartSales')) return;
+  const byDay = Array.from({ length: days }, () => []);
+  for (const s of mSales) {
+    const d = parseInt(String(s.date).slice(8, 10), 10);
+    if (d >= 1 && d <= days) byDay[d - 1].push(s);
+  }
+  const dayTotals = byDay.map(list => totals(list));
+  const { gc, tc, lc } = chartTheme();
+  chartSalesInst = new Chart(document.getElementById('chartSales'), {
+    type: 'bar',
+    data: { labels: byDay.map((_, i) => i + 1), datasets: [
+      { label: 'المبيعات الفعلية', data: dayTotals.map(t => r2(t.net)),
+        backgroundColor: 'rgba(13,148,136,.7)', borderRadius: 4, order: 2 },
+      { label: 'الأرباح الفعلية', data: dayTotals.map(t => r2(t.profit)), type: 'line',
+        borderColor: '#047857', backgroundColor: 'rgba(4,120,87,.1)', fill: true,
+        tension: .3, pointRadius: 3, pointBackgroundColor: '#047857', order: 1 }
+    ]},
+    options: { responsive: true,
+      plugins: { legend: { position: 'top', labels: { font: { size: 12 }, color: lc } },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fCurrency(ctx.raw) } } },
+      scales: { x: { grid: { color: gc }, ticks: { color: tc, font: { size: 11 } } },
+                y: { grid: { color: gc }, ticks: { color: tc, callback: v => v.toFixed(0) + ' ج' } } } }
+  });
+}
+
+// ── مصروفات دائرية + legend يظهر حتى بدون Chart ───────────
+function renderChartExp(mExps, t) {
+  const cats = {};
+  for (const e of mExps) {
+    const cat = String(e.category ?? 'بدون بند');
+    cats[cat] = (cats[cat] || 0) + num(e.amount);
+  }
+  const labels = Object.keys(cats);
+  const data = labels.map(l => cats[l]);
+  const colors = labels.map((_, i) => colorFor(i, labels.length));
+  const legend = document.getElementById('expLegend');
+
+  chartExpInst = destroyChart(chartExpInst);
+  if (!labels.length) {
+    const c = document.getElementById('chartExp');
+    const fb = c.parentNode.querySelector(':scope > .chart-fallback');
+    if (fb) fb.remove();
+    c.style.display = 'none';
+    legend.innerHTML = '<p class="c-mu fs12" style="text-align:center;padding:20px">لا مصروفات هذا الشهر</p>';
+    return;
+  }
+  // الـ legend نصي دائمًا (لا يعتمد على Chart)
+  legend.innerHTML = labels.map((l, i) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+      <span>
+        <span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(colors[i])};margin-left:6px"></span>
+        ${esc(l)}
+      </span>
+      <span class="fw7">${esc(fCurrency(data[i]))}
+        <span class="c-mu">(${esc(t.expenses > 0 ? ((data[i] / t.expenses) * 100).toFixed(0) : '0')}%)</span></span>
+    </div>`).join('');
+
+  if (!chartReady('chartExp')) return;
+  const { isDark } = chartTheme();
+  chartExpInst = new Chart(document.getElementById('chartExp'), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: data.map(r2), backgroundColor: colors,
+      borderWidth: 2, borderColor: isDark ? '#1e293b' : '#fff' }] },
+    options: { responsive: true, plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ctx.label + ': ' + fCurrency(ctx.raw) } } } }
+  });
+}
+
+// ── مقارنة 6 شهور ─────────────────────────────────────────
+function renderChartCompare() {
+  chartCompInst = destroyChart(chartCompInst);
+  if (!chartReady('chartCompare')) return;
+  const [y, m] = selMonth.split('-').map(Number);
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const dt = new Date(y, m - 1 - i, 1);
+    const key = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+    months.push({ key, lbl: dt.toLocaleDateString('ar-EG', { month: 'short', year: '2-digit' }) });
+  }
+  const mt = months.map(({ key }) => totals(monthSalesOf(key), monthExpsOf(key)));
+  const { gc, tc, lc } = chartTheme();
+  chartCompInst = new Chart(document.getElementById('chartCompare'), {
+    type: 'line',
+    data: { labels: months.map(x => x.lbl), datasets: [
+      { label: 'مبيعات فعلية', data: mt.map(t => r2(t.net)),       borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,.1)', fill: true,  tension: .3, pointRadius: 4 },
+      { label: 'مصروفات',      data: mt.map(t => r2(t.expenses)),  borderColor: '#b91c1c', backgroundColor: 'rgba(185,28,28,.07)', fill: false, tension: .3, pointRadius: 4 },
+      { label: 'صافي ربح',     data: mt.map(t => r2(t.netProfit)), borderColor: '#047857', backgroundColor: 'rgba(4,120,87,.1)',   fill: true,  tension: .3, pointRadius: 4 },
+    ]},
+    options: { responsive: true,
+      plugins: { legend: { position: 'top', labels: { font: { size: 12 }, color: lc } },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fCurrency(ctx.raw) } } },
+      scales: { x: { grid: { color: gc }, ticks: { color: tc } },
+                y: { grid: { color: gc }, ticks: { color: tc, callback: v => v.toFixed(0) + ' ج' } } } }
+  });
+}
+
+// ── جدول المصروفات ─────────────────────────────────────────
+function renderExpTable(mExps, t) {
+  const div = document.getElementById('expTable');
+  if (!mExps.length) {
+    div.innerHTML = `<div class="empty" style="padding:50px">
+      <span class="ei" aria-hidden="true">💸</span>
+      <p>لا توجد مصروفات هذا الشهر</p>
+      <button type="button" class="btn bt bsm mt3" data-action="new-exp">➕ سجّل أول مصروف</button>
+    </div>`;
+    return;
+  }
+  const sorted = [...mExps].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  div.innerHTML = `
+    <div style="padding:12px 0 0">
+      <div class="f-bw mb3">
+        <span class="bdg bgy">${esc(mExps.length)} بند</span>
+        <span class="fw7 c-rd">${esc(fCurrency(t.expenses))}</span>
+      </div>
+      <div class="tw"><table>
+        <caption class="sr-only">مصروفات الشهر المختار</caption>
+        <thead><tr><th scope="col">التاريخ</th><th scope="col">البند</th><th scope="col">المبلغ</th><th scope="col">ملاحظات</th><th scope="col"><span class="sr-only">إجراءات</span></th></tr></thead>
+        <tbody>${sorted.map(x => `<tr>
+          <td class="fw7">${esc(fD(String(x.date || '').slice(0, 10)))}</td>
+          <td><span class="bdg bgy">${esc(x.category)}</span></td>
+          <td class="fw7 c-rd">${esc(fCurrency(x.amount))}</td>
+          <td class="c-mu fs12">${esc(x.notes || '—')}</td>
+          <td><button type="button" class="btn br bsm bsq" data-action="del-exp" data-id="${esc(x.id)}"
+                aria-label="حذف مصروف ${esc(x.category)} بتاريخ ${esc(fD(String(x.date || '').slice(0, 10)))}">🗑</button></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    </div>`;
+}
+
+// ── تجميع أفضل المنتجات بـ product_id (+ وحدة متسقة) ──────
+// الإيراد/الربح فعليان: حصة البند من خصم الفاتورة والمرتجعات تُخصم تناسبيًا
+// (أو قيم المرتجع على مستوى البند إن وُجدت)، فيتطابق المجموع مع الصافي الفعلي.
+function aggregateTop(sales, items) {
+  const saleById = new Map(sales.map(s => [String(s.id), s]));
+  const map = new Map();
+  for (const it of items || []) {
+    const unit = it.unit_type || 'piece';
+    const key = `${it.product_id ?? ('name:' + String(it.product_name ?? ''))}|${unit}`;
+    if (!map.has(key)) {
+      map.set(key, { name: String(it.product_name ?? '—'), unit, qty: 0, revenue: 0, profit: 0 });
+    }
+    const v = map.get(key);
+    const sale = saleById.get(String(it.sale_id));
+    const grossSale = sale
+      ? (num(sale.total_amount) || (num(sale.net_amount ?? sale.final_amount) + num(sale.discount)))
+      : 0;
+    const share = grossSale > 0 ? num(it.total) / grossSale : 0;
+    const discountShare = sale ? num(sale.discount) * share : 0;
+    const retAmount = it.returned_amount != null ? num(it.returned_amount)
+      : (sale ? num(sale.returned_amount) * share : 0);
+    const retProfit = it.returned_profit != null ? num(it.returned_profit)
+      : (sale ? num(sale.returned_profit) * share : 0);
+    v.qty     += num(it.qty) - num(it.returned_qty);
+    v.revenue += num(it.total) - discountShare - retAmount;
+    v.profit  += num(it.total) - num(it.cost) * num(it.qty) - discountShare - retProfit;
+  }
+  return [...map.values()].sort((a, b) => b.revenue - a.revenue);
+}
+const unitText = u => u === 'weight' ? 'كجم' : u === 'liter' ? 'لتر' : 'قطعة';
+
+// ── أفضل المنتجات ──────────────────────────────────────────
+function renderTopProds(mSales, mItems, t) {
+  const div = document.getElementById('topProds');
+  const top = aggregateTop(mSales, mItems).slice(0, 10);
+  if (!top.length) {
+    div.innerHTML = `<div class="empty" style="padding:50px">
+      <span class="ei" aria-hidden="true">🏆</span><p>لا توجد بيانات مبيعات هذا الشهر</p>
+    </div>`;
+    return;
+  }
+  const maxRev = Math.max(...top.map(v => v.revenue), 0);
+  div.innerHTML = `
+    <div style="padding:12px 0 0">
+      <div class="tw"><table>
+        <caption class="sr-only">أفضل المنتجات مبيعًا هذا الشهر، والنسبة من صافي المبيعات الفعلي</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">المنتج</th><th scope="col">الكمية</th>
+          <th scope="col">الإيرادات الفعلية</th><th scope="col">الربح الفعلي</th><th scope="col">النسبة من الصافي</th></tr></thead>
+        <tbody>${top.map((v, i) => {
+          const pct = t.net > 0 ? (v.revenue / t.net) * 100 : null;
+          const bar = maxRev > 0 ? Math.min(100, Math.max(0, (v.revenue / maxRev) * 100)) : 0;
+          return `<tr>
+          <td class="c-mu fw7">${esc(i + 1)}</td>
+          <td class="fw7">${esc(v.name)}</td>
+          <td>${esc(fNum(v.qty))} ${esc(unitText(v.unit))}</td>
+          <td class="fw7 c-tl">${esc(fCurrency(v.revenue))}</td>
+          <td class="fw7 ${v.profit >= 0 ? 'c-gr' : 'c-rd'}">${esc(fCurrency(v.profit))}</td>
+          <td style="min-width:140px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="flex:1;background:var(--sl1);border-radius:4px;height:8px;overflow:hidden" aria-hidden="true">
+                <div style="background:var(--tl);height:100%;width:${esc(bar.toFixed(0))}%;border-radius:4px"></div>
+              </div>
+              <span class="fw7">${esc(pct === null ? '—' : pct.toFixed(1) + '%')}</span>
+            </div>
+          </td>
+        </tr>`; }).join('')}</tbody>
+      </table></div>
+    </div>`;
+}
+
+// ── ساعات الذروة (مبيعات فعلية) ───────────────────────────
+function renderChartHour(mSales) {
+  chartHourInst = destroyChart(chartHourInst);
+  if (!chartReady('chartHour')) return;
+  const hours = Array(24).fill(0);
+  for (const s of mSales) {
+    if (!s.date || !String(s.date).includes('T')) continue; // بلا وقت لا ننسبه لساعة
+    const h = new Date(s.date).getHours();
+    if (Number.isInteger(h) && h >= 0 && h < 24) hours[h] += saleNet(s);
+  }
+  const maxH = Math.max(...hours);
+  const { gc, tc } = chartTheme();
+  chartHourInst = new Chart(document.getElementById('chartHour'), {
+    type: 'bar',
+    data: { labels: Array.from({ length: 24 }, (_, i) => i + ':00'), datasets: [{
+      label: 'مبيعات فعلية', data: hours.map(r2),
+      backgroundColor: hours.map(v => v === maxH && v > 0 ? '#0d9488' : 'rgba(13,148,136,.4)'),
+      borderRadius: 4
+    }] },
+    options: { responsive: true, plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => fCurrency(ctx.raw) } } },
+      scales: { x: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 } } },
+                y: { grid: { color: gc }, ticks: { color: tc, callback: v => v.toFixed(0) + ' ج' } } } }
+  });
+}
+
+// ── حذف مصروف ─────────────────────────────────────────────
+async function delExp(rawId) {
+  const id = /^\d+$/.test(String(rawId)) ? Number(rawId) : rawId;
+  if (!await confirmDlg('حذف هذا المصروف نهائياً؟')) return;
+  try {
+    await Expenses.delete(id);
+  } catch (e) {
+    toast('تعذّر حذف المصروف: ' + (e && e.message ? e.message : e), 'error');
+    return;
+  }
+  toast('تم الحذف', 'warning');
+  await loadAll();
+}
+
+// ── تصدير Excel — أرقام رقمية لا نصوص ─────────────────────
+function exportXL() {
+  if (typeof XL === 'undefined' || window._xlsxFailed || typeof XLSX === 'undefined') {
+    toast('مكتبة Excel غير محمّلة — تعذّر التصدير', 'error');
+    return;
+  }
+  try {
+    const mSales = monthSalesOf(selMonth);
+    const mExps  = monthExpsOf(selMonth);
+    const t = totals(mSales, mExps);
+
+    const expRows = [...mExps]
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map(e => ({ date: String(e.date || '').slice(0, 10), category: String(e.category ?? ''),
+                   amount: r2(e.amount), notes: String(e.notes ?? '') }));
+    const saleRows = [...mSales]
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map(s => ({
+        invoice_number:  String(s.invoice_number ?? ''),
+        date:            String(s.date || '').slice(0, 10),
+        total_amount:    r2(s.total_amount),
+        discount:        r2(s.discount),
+        returned_amount: r2(s.returned_amount),
+        net_amount:      r2(saleNet(s)),
+        total_profit:    r2(saleProfit(s)),
+      }));
+
+    XL.export(
+      expRows,
+      ['التاريخ', 'البند', 'المبلغ (ج)', 'ملاحظات'],
+      ['date', 'category', 'amount', 'notes'],
+      'المصروفات',
+      `تقرير_${selMonth}`,
+      [
+        { name: 'المبيعات', rows: saleRows,
+          headers: ['رقم الفاتورة', 'التاريخ', 'الإجمالي', 'الخصم', 'المرتجعات', 'الصافي الفعلي', 'الربح الفعلي'],
+          keys: ['invoice_number', 'date', 'total_amount', 'discount', 'returned_amount', 'net_amount', 'total_profit'] },
+        { name: 'ملخص الشهر',
+          rows: [
+            { b: 'المبيعات الفعلية',  q: r2(t.net) },
+            { b: 'الأرباح الفعلية',   q: r2(t.profit) },
+            { b: 'إجمالي المصروفات',  q: r2(t.expenses) },
+            { b: 'صافي الربح',        q: r2(t.netProfit) },
+            { b: 'عدد الفواتير',      q: t.count },
+          ],
+          headers: ['البند', 'القيمة'], keys: ['b', 'q'] }
+      ]
+    );
+  } catch (e) {
+    toast('تعذّر تصدير Excel: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+// ── طباعة التقرير ─────────────────────────────────────────
+async function printReport(type) {
+  let mSales, mExps, dateLabel, title, w = null;
+  try {
+    if (type === 'monthly') {
+      mSales = monthSalesOf(selMonth);
+      mExps  = monthExpsOf(selMonth);
+      const [y, m] = selMonth.split('-').map(Number);
+      dateLabel = new Date(y, m - 1, 1).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+      title = 'التقرير الشهري';
+      w = window.open('', '_blank', 'width=900,height=700'); // قبل أي await حتى لا تُحجب
+    } else {
+      const picked = await new Promise(res => {
+        openModal('📅 اختر يوم التقرير',
+          `<div class="fg"><label class="fl" for="pDt">اليوم *</label>
+            <input id="pDt" class="fi" type="date" required aria-required="true" value="${esc(todayStr())}"/></div>`,
+          async ov => {
+            const v = document.getElementById('pDt').value;
+            if (v) { res(v); ov.remove(); }
+            else { toast('اختر تاريخاً', 'warning');
+              const b = ov.querySelector('#_saveBtn');
+              if (b) { b.disabled = false; b.textContent = '💾 حفظ'; } }
+          });
+      });
+      if (!picked) return;
+      mSales = allSales.filter(s => s.date && String(s.date).startsWith(picked));
+      mExps  = allExps.filter(e => e.date && String(e.date).startsWith(picked));
+      dateLabel = fDLong(picked);
+      title = 'التقرير اليومي';
+      w = window.open('', '_blank', 'width=900,height=700');
+    }
+    if (!w) { toast('يرجى السماح بالنوافذ المنبثقة للطباعة ⚠️', 'warning'); return; }
+
+    const t = totals(mSales, mExps);
+    const expCats = {};
+    for (const e of mExps) {
+      const cat = String(e.category ?? 'بدون بند');
+      expCats[cat] = (expCats[cat] || 0) + num(e.amount);
+    }
+    const mItems = await SaleItems.bySaleIds([...new Set(mSales.map(s => s.id))]);
+    const top5 = aggregateTop(mSales, mItems).slice(0, 5);
+    const store = typeof STORE_NAME !== 'undefined' ? STORE_NAME : 'محل المنظفات';
+    const pctOf = (v, base) => base > 0 ? Math.min(100, Math.max(0, (v / base) * 100)) : 0;
+
+    // كل قيمة مهربّة — بما فيها أسماء المنتجات والبنود وأرقام الفواتير
+    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+    <meta charset="UTF-8"/><title>${esc(title)} — ${esc(dateLabel)}</title>
+    <style>
+      *{margin:0;padding:0;box-sizing:border-box}
+      body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:13px;color:#1e293b;padding:28px 32px;direction:rtl}
+      h1{font-size:20px;font-weight:900;margin-bottom:2px}
+      .sub{font-size:12px;color:#52657d;margin-bottom:22px}
+      .logo{font-size:13px;font-weight:700;color:#0f766e;margin-bottom:4px}
+      .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+      .card{border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px}
+      .card-lbl{font-size:11px;color:#52657d;margin-bottom:4px}
+      .card-val{font-size:18px;font-weight:900}
+      .c-tl{color:#0f766e}.c-rd{color:#b91c1c}.c-gr{color:#047857}
+      section{margin-bottom:22px}
+      section h2{font-size:14px;font-weight:700;border-bottom:2px solid #0f766e;padding-bottom:5px;margin-bottom:12px;color:#0f766e}
+      table{width:100%;border-collapse:collapse;font-size:12.5px}
+      th{background:#f1f5f9;padding:7px 10px;text-align:right;font-weight:700;border:1px solid #e2e8f0}
+      td{padding:6px 10px;border:1px solid #e2e8f0}
+      tr:nth-child(even) td{background:#f8fafc}
+      .tot td{background:#f1f5f9;font-weight:700}
+      .bar-wrap{background:#e2e8f0;border-radius:3px;height:7px;overflow:hidden;min-width:80px}
+      .bar{background:#0f766e;height:100%;border-radius:3px}
+      .footer{margin-top:28px;padding-top:10px;border-top:1px dashed #cbd5e1;font-size:11px;color:#52657d;display:flex;justify-content:space-between}
+      @media print{body{padding:14px 18px}}
+    </style></head><body>
+    <div class="logo">🧴 ${esc(store)}</div>
+    <h1>${esc(title)}</h1>
+    <div class="sub">${esc(dateLabel)} — طُبع في: ${esc(fNow())}</div>
+
+    <div class="grid">
+      <div class="card"><div class="card-lbl">عدد الفواتير</div><div class="card-val">${esc(t.count)}</div></div>
+      <div class="card"><div class="card-lbl">المبيعات الفعلية</div><div class="card-val c-tl">${esc(fCurrency(t.net))}</div></div>
+      <div class="card"><div class="card-lbl">إجمالي المصروفات</div><div class="card-val c-rd">${esc(fCurrency(t.expenses))}</div></div>
+      <div class="card"><div class="card-lbl">صافي الربح</div><div class="card-val ${t.netProfit >= 0 ? 'c-gr' : 'c-rd'}">${esc(fCurrency(t.netProfit))}</div></div>
+    </div>
+
+    ${mSales.length ? `<section>
+      <h2>📋 سجل المبيعات (${esc(mSales.length)} فاتورة)</h2>
+      <table><thead><tr><th scope="col">رقم</th><th scope="col">الوقت</th><th scope="col">الإجمالي</th><th scope="col">الخصم</th><th scope="col">المرتجعات</th><th scope="col">الصافي الفعلي</th><th scope="col">الربح الفعلي</th></tr></thead>
+      <tbody>
+        ${[...mSales].sort((a, b) => String(a.date).localeCompare(String(b.date))).map(s => `<tr>
+          <td><b>${esc(s.invoice_number)}</b></td>
+          <td>${esc(fDShort(s.date))}</td>
+          <td>${esc(fCurrency(s.total_amount))}</td>
+          <td>${num(s.discount) > 0 ? esc(fCurrency(s.discount)) : '—'}</td>
+          <td>${num(s.returned_amount) > 0 ? esc(fCurrency(s.returned_amount)) : '—'}</td>
+          <td><b>${esc(fCurrency(saleNet(s)))}</b></td>
+          <td style="color:#047857"><b>${esc(fCurrency(saleProfit(s)))}</b></td>
+        </tr>`).join('')}
+        <tr class="tot"><td colspan="2">الإجمالي</td>
+          <td>${esc(fCurrency(t.gross))}</td>
+          <td>${esc(fCurrency(t.discount))}</td>
+          <td>${esc(fCurrency(t.returnedAmount))}</td>
+          <td>${esc(fCurrency(t.net))}</td>
+          <td style="color:#047857">${esc(fCurrency(t.profit))}</td>
+        </tr>
+      </tbody></table>
+    </section>` : ''}
+
+    ${Object.keys(expCats).length ? `<section>
+      <h2>💸 المصروفات (${esc(mExps.length)} بند)</h2>
+      <table><thead><tr><th scope="col">البند</th><th scope="col">المبلغ</th><th scope="col">%</th></tr></thead>
+      <tbody>
+        ${Object.entries(expCats).map(([cat, amt]) => `<tr>
+          <td>${esc(cat)}</td><td><b>${esc(fCurrency(amt))}</b></td>
+          <td><div style="display:flex;align-items:center;gap:8px">
+            <div class="bar-wrap"><div class="bar" style="width:${esc(pctOf(amt, t.expenses).toFixed(0))}%"></div></div>
+            ${esc(t.expenses > 0 ? ((amt / t.expenses) * 100).toFixed(1) : '0')}%
+          </div></td>
+        </tr>`).join('')}
+        <tr class="tot"><td>الإجمالي</td><td>${esc(fCurrency(t.expenses))}</td><td>100%</td></tr>
+      </tbody></table>
+    </section>` : ''}
+
+    ${top5.length ? `<section>
+      <h2>🏆 أفضل المنتجات مبيعاً</h2>
+      <table><thead><tr><th scope="col">#</th><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">الإيرادات الفعلية</th><th scope="col">النسبة من الصافي</th></tr></thead>
+      <tbody>
+        ${top5.map((v, i) => `<tr>
+          <td>${esc(i + 1)}</td><td>${esc(v.name)}</td>
+          <td>${esc(fNum(v.qty))} ${esc(unitText(v.unit))}</td>
+          <td><b>${esc(fCurrency(v.revenue))}</b></td>
+          <td><div style="display:flex;align-items:center;gap:8px">
+            <div class="bar-wrap"><div class="bar" style="width:${esc(pctOf(v.revenue, top5[0].revenue).toFixed(0))}%"></div></div>
+            ${esc(t.net > 0 ? ((v.revenue / t.net) * 100).toFixed(1) : '0')}%
+          </div></td>
+        </tr>`).join('')}
+      </tbody></table>
+    </section>` : ''}
+
+    <div class="footer"><span>${esc(store)}</span><span>${esc(dateLabel)}</span></div>
+    <script>window.onload=()=>{window.print();}<\/script>
+    </body></html>`;
+
+    w.document.write(html);
+    w.document.close();
+  } catch (e) {
+    if (w) { try { w.close(); } catch (_) {} }
+    toast('تعذّرت طباعة التقرير: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+// ── فورم المصروف — تحقق: مبلغ موجب + تاريخ إلزامي + بند ───
+const EXP_CATS = ['إيجار', 'كهرباء ومياه', 'عمالة', 'نقل وشحن', 'متنوعات'];
+
+function openExpForm() {
+  openModal('➕ تسجيل مصروف جديد', `
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="fg">
+        <label class="fl" for="eCat">البند *</label>
+        <select id="eCat" class="fi" required aria-required="true" aria-describedby="eErr">
+          <option value="">— اختر البند —</option>
+          ${EXP_CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fg">
+        <label class="fl" for="eAmt">المبلغ (ج.م) *</label>
+        <input id="eAmt" class="fi" type="number" step="0.01" min="0.01" inputmode="decimal"
+               required aria-required="true" aria-describedby="eErr" placeholder="0.00"/>
+      </div>
+      <div class="fg">
+        <label class="fl" for="eDt">التاريخ *</label>
+        <input id="eDt" class="fi" type="date" required aria-required="true"
+               aria-describedby="eErr" value="${esc(todayStr())}"/>
+      </div>
+      <div class="fg">
+        <label class="fl" for="eNot">ملاحظات</label>
+        <input id="eNot" class="fi" type="text" placeholder="تفاصيل اختيارية…"/>
+      </div>
+      <p id="eErr" class="c-rd fs12" role="alert" style="display:none"></p>
+    </div>`,
+    async ov => {
+      const catEl = document.getElementById('eCat');
+      const amtEl = document.getElementById('eAmt');
+      const dtEl  = document.getElementById('eDt');
+      const errEl = document.getElementById('eErr');
+      const cat = catEl.value.trim();
+      const amt = parseFloat(amtEl.value);
+      const date = dtEl.value;
+      const notes = document.getElementById('eNot').value.trim();
+
+      const resetSave = () => { const b = ov.querySelector('#_saveBtn');
+        if (b) { b.disabled = false; b.textContent = '💾 حفظ'; } };
+      const fail = (el, msg) => {
+        resetSave();
+        [catEl, amtEl, dtEl].forEach(x => x.removeAttribute('aria-invalid'));
+        el.setAttribute('aria-invalid', 'true');
+        errEl.textContent = msg;
+        errEl.style.display = '';
+        toast(msg, 'warning');
+        el.focus();
+      };
+      if (!cat) return fail(catEl, 'اختر بند المصروف');
+      if (!Number.isFinite(amt) || amt <= 0) return fail(amtEl, 'برجاء إدخال مبلغ موجب صحيح');
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date + 'T00:00:00').getTime())) {
+        return fail(dtEl, 'برجاء إدخال تاريخ صحيح');
+      }
+      errEl.style.display = 'none';
+      try {
+        await Expenses.add({ category: cat, amount: r2(amt), date, notes });
+      } catch (e) {
+        // تحقق app.js قد يرفض — نُبقي الفورم مفتوحًا مع رسالة مرئية
+        errEl.textContent = 'تعذّر تسجيل المصروف: ' + (e && e.message ? e.message : e);
+        errEl.style.display = '';
+        toast(errEl.textContent, 'error');
+        resetSave();
+        return;
+      }
+      toast('تم تسجيل المصروف ✓');
+      ov.remove();
+      // لو المصروف في شهر آخر ننتقل لشهره حتى يراه المستخدم
+      if (date.slice(0, 7) !== selMonth) {
+        selMonth = date.slice(0, 7);
+        document.getElementById('monthPicker').value = selMonth;
+      }
+      await loadAll();
+    }
+  );
+  setTimeout(() => document.getElementById('eCat')?.focus(), 120);
+}
+</script>
+</body>
+</html>

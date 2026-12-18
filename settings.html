@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="theme-color" content="#0d9488"/>
+<title>الإعدادات — محل المنظفات</title>
+<link rel="manifest" href="./manifest.json"/>
+<link rel="icon" href="./icon.svg" type="image/svg+xml"/>
+<link rel="stylesheet" href="./app.css"/>
+<script src="./app.js"></script>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sb-brand"><span class="logo" aria-hidden="true">🧴</span><h2 id="sbBrand">محل المنظفات</h2><p id="sbSub">نظام إدارة المبيعات</p></div>
+  <nav class="sb-nav" aria-label="التنقل الرئيسي">
+    <a href="./index.html"    class="nav-link"><span class="ni" aria-hidden="true">🏠</span> لوحة التحكم</a>
+    <a href="./sales.html"    class="nav-link"><span class="ni" aria-hidden="true">🛒</span> المبيعات</a>
+    <a href="./products.html" class="nav-link"><span class="ni" aria-hidden="true">📦</span> المنتجات والواردات</a>
+    <a href="./expenses.html" class="nav-link"><span class="ni" aria-hidden="true">💸</span> المصروفات والتقارير</a>
+    <a href="./settings.html" class="nav-link" aria-current="page"><span class="ni" aria-hidden="true">⚙️</span> الإعدادات</a>
+  </nav>
+  <div class="sb-foot"><button type="button" id="btnSideBackup" class="btn bgh bblk bsm">💾 نسخ احتياطي</button></div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div><div class="tb-title">⚙️ الإعدادات</div><div class="tb-sub">إعدادات النظام والنسخ الاحتياطي</div></div>
+  </div>
+
+  <div class="content">
+    <div class="grid3 mb4" id="statsGrid" aria-label="إحصاءات البيانات"></div>
+
+    <div class="card">
+      <div class="card-head"><h3>💾 البيانات والنسخ الاحتياطي</h3></div>
+      <div class="card-body">
+        <p class="mb3 c-mu">يمكنك تصدير نسخة احتياطية من جميع بيانات النظام (المنتجات، المبيعات، بنودها، المصروفات، الواردات، المرتجعات) وحفظها في ملف، أو استعادة البيانات من ملف محفوظ سابقاً. قبل أي استيراد أو حذف جماعي تُصدَّر نسخة أمان تلقائياً.</p>
+        <div class="f-w gap2 mb4">
+          <button type="button" id="btnExport" class="btn bg-tl">📤 تصدير نسخة احتياطية (Backup)</button>
+          <label class="btn bg-bl" for="importFile" style="cursor:pointer">📥 استيراد نسخة احتياطية</label>
+          <input type="file" id="importFile" accept=".json,application/json"
+                 aria-label="اختر ملف النسخة الاحتياطية للاستيراد"
+                 style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"/>
+        </div>
+
+        <hr class="mb4"/>
+
+        <div class="card-head" style="padding:0;margin-bottom:12px"><h3 class="c-rd">⚠️ منطقة الخطر (إجراءات غير قابلة للتراجع)</h3></div>
+        <p class="mb3 c-mu">مسح المبيعات يعيد الكميات غير المرتجعة إلى المخزون ويمسح بنودها ومرتجعاتها باتساق. كل إجراء هنا يُصدِّر نسخة احتياطية إجبارياً قبل التنفيذ، ويتوقف إن فشل التصدير.</p>
+        <div class="f-w gap2" role="group" aria-label="إجراءات حذف جماعي">
+          <button type="button" id="btnClearSales" class="btn bg-am">🗑️ مسح المبيعات فقط</button>
+          <button type="button" id="btnClearProducts" class="btn bg-rd">🗑️ مسح جميع المنتجات والمخزن</button>
+          <button type="button" id="btnResetAll" class="btn bgh bblk">💥 تهيئة النظام بالكامل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const dangerButtons = ['btnClearSales', 'btnClearProducts', 'btnResetAll'];
+
+function setBusy(busy) {
+  [...dangerButtons, 'btnExport', 'btnSideBackup'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = busy;
+  });
+  const file = document.getElementById('importFile');
+  if (file) file.disabled = busy;
+}
+
+async function loadStats() {
+  const grid = document.getElementById('statsGrid');
+  try {
+    const [pCount, sCount, eCount] = await Promise.all([
+      DB.cnt('products'), DB.cnt('sales'), DB.cnt('expenses')
+    ]);
+    const stats = [
+      { ic: '📦', vl: pCount, lb: 'إجمالي المنتجات المسجلة' },
+      { ic: '🧾', vl: sCount, lb: 'إجمالي الفواتير الصادرة' },
+      { ic: '💸', vl: eCount, lb: 'إجمالي القيود المصروفة' }
+    ];
+    grid.replaceChildren(...stats.map(x => {
+      const card = document.createElement('div');
+      card.className = 'card f-c';
+      card.style.cssText = 'padding:13px;border-radius:8px;border:1px solid var(--bdr)';
+      const ic = document.createElement('div');
+      ic.style.fontSize = '22px';
+      ic.setAttribute('aria-hidden', 'true');
+      ic.textContent = x.ic;
+      const vl = document.createElement('div');
+      vl.style.cssText = 'font-size:18px;font-weight:900;color:var(--tl);margin:3px 0';
+      vl.textContent = String(x.vl);
+      const lb = document.createElement('div');
+      lb.className = 'fs12 c-mu';
+      lb.textContent = x.lb;
+      card.append(ic, vl, lb);
+      return card;
+    }));
+  } catch (e) {
+    console.error(e);
+    toast('تعذر تحميل الإحصاءات: ' + (e.message || e), 'error');
+  }
+}
+
+async function doExport() {
+  setBusy(true);
+  try {
+    await Backup.export();
+    toast('تم التصدير ✓');
+  } catch (e) {
+    console.error(e);
+    toast('فشل التصدير: ' + (e.message || e), 'error');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function doImport(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const ok = await confirmDlg('سيتم استبدال جميع البيانات الحالية ببيانات الملف.\nستُصدَّر نسخة أمان من البيانات الحالية أولاً. هل أنت متأكد؟');
+  if (!ok) { input.value = ''; return; }
+  setBusy(true);
+  try {
+    const msg = await Backup.import(file);
+    toast(msg);
+    await loadStats();
+  } catch (e) {
+    console.error(e);
+    toast('فشل الاستيراد: ' + (e.message || e), 'error');
+  } finally {
+    setBusy(false);
+    input.value = '';
+  }
+}
+
+/**
+ * حذف جماعي آمن: كلمة تأكيد، ثم تصدير إجباري (فشله يوقف العملية)،
+ * ثم التنفيذ عبر DataAdmin مع معالجة أخطاء.
+ */
+async function dangerAction({ word, promptText, run, successMsg }) {
+  const confirmText = prompt(promptText);
+  if (confirmText !== word) {
+    toast('تم إلغاء العملية، لم يتم كتابة كلمة التأكيد بشكل صحيح', 'warning');
+    return;
+  }
+  setBusy(true);
+  try {
+    await Backup.export(); // إجباري قبل أي حذف جماعي
+    toast('تم تصدير نسخة أمان قبل الحذف ✓', 'info');
+    await run();
+    toast(successMsg, 'warning');
+    await loadStats();
+  } catch (e) {
+    console.error(e);
+    toast('توقفت العملية: ' + (e.message || e), 'error');
+  } finally {
+    setBusy(false);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btnExport').addEventListener('click', doExport);
+  document.getElementById('btnSideBackup').addEventListener('click', doExport);
+  document.getElementById('importFile').addEventListener('change', e => doImport(e.target));
+
+  document.getElementById('btnClearSales').addEventListener('click', () => dangerAction({
+    word: 'حذف',
+    promptText: 'تنبيه خطير! لحذف جميع المبيعات نهائياً (مع إعادة المخزون)، اكتب كلمة (حذف) في المربع أدناه:',
+    run: () => DataAdmin.clearSales(),
+    successMsg: 'تم حذف جميع المبيعات وإعادة المخزون بنجاح'
+  }));
+
+  document.getElementById('btnClearProducts').addEventListener('click', () => dangerAction({
+    word: 'حذف',
+    promptText: 'تنبيه خطير! لحذف جميع المنتجات والمخزن نهائياً، اكتب كلمة (حذف) في المربع أدناه:',
+    run: () => DataAdmin.clearProducts(),
+    successMsg: 'تم حذف جميع المنتجات بنجاح'
+  }));
+
+  document.getElementById('btnResetAll').addEventListener('click', () => dangerAction({
+    word: 'تصفير',
+    promptText: 'تنبيه خطير جداً! لتهيئة النظام ومسح كل شيء (مبيعات، منتجات، مصروفات، واردات، مرتجعات)، اكتب كلمة (تصفير):',
+    run: () => DataAdmin.clearAll(),
+    successMsg: 'تم تصفير النظام بالكامل وإعادته لحالة المصنع'
+  }));
+
+  loadStats();
+});
+</script>
+</body>
+</html>

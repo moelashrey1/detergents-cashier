@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>إضافة صنف — محل المنظفات</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="stylesheet" href="app.css"/>
+<script src="app.js"></script>
+<style>
+/* ── Layout: no scroll (شاشات كبيرة) ── */
+html,body{height:100%;overflow:hidden}
+.main{display:flex;flex-direction:column;height:100vh}
+.page-body{flex:1;overflow:hidden;display:flex;flex-direction:column;padding:10px 16px 0}
+
+/* ── Form grid ── */
+.apf{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;flex:1;align-content:start}
+
+/* column spans */
+.c2{grid-column:span 2}
+.c3{grid-column:span 3}
+.c4{grid-column:span 4}
+.c5{grid-column:span 5}
+.c6{grid-column:span 6}
+.c7{grid-column:span 7}
+.c8{grid-column:span 8}
+.c12{grid-column:span 12}
+
+/* ── Section divider ── */
+.sec-bar{grid-column:span 12;display:flex;align-items:center;gap:8px;
+         margin:4px 0 0;padding:5px 10px;background:var(--sl0);
+         border-radius:6px;border:1px solid var(--bdr)}
+.sec-bar span{font-size:11.5px;font-weight:900;color:var(--sl5);white-space:nowrap}
+.sec-bar::after{content:'';flex:1;height:1px;background:var(--bdr)}
+
+/* ── Field ── */
+.fld{display:flex;flex-direction:column;gap:3px}
+.lbl{font-size:11px;font-weight:700;color:var(--sl5)}
+.lbl .req{color:var(--rd)}
+.fi{padding:7px 10px;font-size:12.5px}
+.fi.has-err{border-color:var(--rd)!important;box-shadow:0 0 0 2px var(--rdl)!important}
+.err-msg{font-size:10px;color:var(--rd);display:none}
+
+/* ── Searchable select ── */
+.ss-wrap{position:relative}
+.ss-inp{width:100%;padding:7px 10px;font-size:12.5px;border:1px solid var(--bdr);
+        border-radius:var(--rs);background:var(--card);color:var(--text-main);
+        outline:none;cursor:pointer;transition:.15s}
+.ss-inp:focus{border-color:var(--tl);box-shadow:0 0 0 2px var(--tlm)}
+.ss-inp.has-err{border-color:var(--rd)!important}
+.ss-drop{position:absolute;top:calc(100% + 3px);right:0;left:0;background:var(--card);
+         border:1px solid var(--bdr);border-radius:var(--rs);z-index:200;
+         box-shadow:var(--shm);max-height:200px;overflow-y:auto;display:none}
+.ss-drop.open{display:block}
+.ss-search{padding:6px 8px;border-bottom:1px solid var(--bdr)}
+.ss-search input{width:100%;border:none;outline:none;background:transparent;
+                 font-size:12px;color:var(--text-main)}
+.ss-opt{padding:7px 12px;font-size:12.5px;cursor:pointer;transition:.1s}
+.ss-opt:hover,.ss-opt.active{background:var(--tll);color:var(--tl)}
+.ss-opt.no-res{color:var(--sl5);cursor:default}
+.ss-opt.add-new{color:var(--tl);font-weight:700;border-top:1px solid var(--bdr)}
+
+/* ── Unit toggle ── */
+.ut{display:flex;border:1px solid var(--bdr);border-radius:var(--rs);overflow:hidden;background:var(--sl1)}
+.ut label{flex:1;text-align:center;padding:6px 4px;font-size:11.5px;font-weight:700;
+          cursor:pointer;transition:.15s;color:var(--sl5);white-space:nowrap}
+.ut input{display:none}
+.ut input:checked+label{background:var(--tl);color:#fff}
+.ut input:focus-visible+label{outline:2px solid var(--tl);outline-offset:-2px}
+
+/* ── Tags ── */
+.tags-box{min-height:34px;border:1px solid var(--bdr);border-radius:var(--rs);
+          background:var(--card);padding:3px 6px;display:flex;flex-wrap:wrap;
+          gap:3px;cursor:text;transition:.15s;align-items:center}
+.tags-box:focus-within{border-color:var(--tl);box-shadow:0 0 0 2px var(--tlm)}
+.tag{display:inline-flex;align-items:center;gap:3px;background:var(--tll);color:var(--tl);
+     border-radius:20px;padding:1px 8px 1px 4px;font-size:11px;font-weight:700}
+.tag button{background:none;border:none;cursor:pointer;color:var(--tl);
+            font-size:12px;padding:0;line-height:1}
+.tags-inp{border:none;outline:none;background:transparent;font-size:12px;
+          color:var(--text-main);min-width:70px;flex:1;padding:2px 3px}
+
+/* ── Profit bar ── */
+.pbar-row{display:flex;gap:6px;align-items:stretch}
+.pnum{flex:1;background:var(--sl0);border:1px solid var(--bdr);border-radius:6px;
+      padding:6px 8px;text-align:center}
+.pnum-lbl{font-size:10px;color:var(--sl5);font-weight:700;margin-bottom:3px}
+.pnum-val{font-size:13px;font-weight:900}
+.pbar-wrap{height:6px;background:var(--sl1);border-radius:3px;overflow:hidden;margin-top:5px}
+.pbar{height:100%;border-radius:3px;transition:width .4s,background .3s;width:0}
+
+/* ── Toggle row ── */
+.tog-compact{display:flex;align-items:center;justify-content:space-between;
+             padding:5px 8px;background:var(--sl0);border:1px solid var(--bdr);
+             border-radius:6px}
+.tog-compact .tl2{font-size:11.5px;font-weight:700}
+
+/* ── Action bar ── */
+.action-bar{background:var(--card);border-top:2px solid var(--bdr);
+            padding:8px 16px;display:flex;gap:8px;align-items:center;
+            flex-shrink:0}
+.save-prog{height:3px;background:var(--tl);border-radius:2px;
+           position:fixed;top:70px;left:0;right:0;z-index:300;
+           transition:width .4s;display:none}
+.save-lbl{font-size:11.5px;color:var(--sl5);margin-right:auto}
+
+.form-error{display:none;margin:10px 16px 0;padding:12px 14px;border-radius:var(--rs);
+            background:var(--rdl,#fee2e2);border:1px solid var(--rd);color:var(--rd);
+            font-size:13px;font-weight:700}
+.form-error.show{display:block}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ── شاشات صغيرة: تمرير بدل قصّ المحتوى ── */
+@media (max-width:1100px){
+  html,body{height:auto;overflow:auto}
+  .main{height:auto;min-height:100vh}
+  .page-body{overflow:visible;padding-bottom:14px}
+  .apf{grid-template-columns:repeat(6,1fr)}
+  .sec-bar{grid-column:span 6}
+  .c8,.c7,.c6,.c5{grid-column:span 6}
+  .c4{grid-column:span 3}
+  .c3{grid-column:span 3}
+  .c2{grid-column:span 2}
+  .action-bar{position:sticky;bottom:0;z-index:50;flex-wrap:wrap}
+}
+@media (max-width:600px){
+  .apf{grid-template-columns:repeat(2,1fr)}
+  .sec-bar{grid-column:span 2}
+  .c8,.c7,.c6,.c5,.c4,.c3{grid-column:span 2}
+  .c2{grid-column:span 1}
+  .pbar-row{flex-wrap:wrap}
+  .pnum{min-width:30%}
+}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sb-brand">
+    <span class="logo">🧴</span>
+    <h2 id="sbBrand">محل المنظفات</h2>
+    <p id="sbSub">نظام إدارة المبيعات</p>
+  </div>
+  <nav class="sb-nav">
+    <a href="index.html"    class="nav-link"><span class="ni">🏠</span> لوحة التحكم</a>
+    <a href="sales.html"    class="nav-link"><span class="ni">🛒</span> المبيعات</a>
+    <a href="products.html" class="nav-link active" aria-current="page"><span class="ni">📦</span> المنتجات والواردات</a>
+    <a href="expenses.html" class="nav-link"><span class="ni">💸</span> المصروفات والتقارير</a>
+    <a href="settings.html" class="nav-link"><span class="ni">⚙️</span> الإعدادات</a>
+  </nav>
+  <div class="sb-foot">
+    <button type="button" id="btnBackup" class="btn bgh bblk bsm">💾 نسخ احتياطي</button>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="tb-title" id="pgTitle">➕ إضافة صنف جديد</div>
+      <div class="tb-sub" id="pgSub">أدخل بيانات الصنف</div>
+    </div>
+    <div class="tb-right">
+      <button type="button" id="btnBack" class="btn bgh bsm">← المنتجات</button>
+    </div>
+  </div>
+
+  <div class="save-prog" id="saveProg"></div>
+  <div class="form-error" id="formError" role="alert"></div>
+
+  <div class="page-body">
+    <div class="apf" id="apf">
+
+      <!-- ══ ١: التعريف ══ -->
+      <div class="sec-bar"><span>📝 بيانات الصنف</span></div>
+
+      <div class="fld c5">
+        <label class="lbl" for="fName">اسم الصنف <span class="req">*</span></label>
+        <input id="fName" class="fi" placeholder="مثال: كلور فلورا 1 لتر" aria-describedby="errName"/>
+        <span class="err-msg" id="errName" aria-live="polite">مطلوب</span>
+      </div>
+
+      <div class="fld c4">
+        <label class="lbl" for="fCatDisp">القسم <span class="req">*</span></label>
+        <div class="ss-wrap" id="catWrap">
+          <input id="fCatDisp" class="ss-inp" placeholder="اختر أو ابحث…" readonly
+                 aria-haspopup="listbox" aria-expanded="false" aria-describedby="errCat"/>
+          <input type="hidden" id="fCat"/>
+          <div class="ss-drop" id="catDrop">
+            <div class="ss-search">
+              <label class="sr-only" for="catSearch">بحث في الأقسام</label>
+              <input id="catSearch" placeholder="🔍 بحث…"/>
+            </div>
+            <div id="catList" role="listbox" aria-label="الأقسام"></div>
+          </div>
+        </div>
+        <span class="err-msg" id="errCat" aria-live="polite">مطلوب</span>
+      </div>
+
+      <div class="fld c3">
+        <label class="lbl" for="fBrand">العلامة التجارية</label>
+        <input id="fBrand" class="fi" placeholder="Ariel، Dettol…"/>
+      </div>
+
+      <div class="fld c3">
+        <label class="lbl" for="fSupplier">المورد</label>
+        <input id="fSupplier" class="fi" placeholder="اسم المورد"/>
+      </div>
+
+      <div class="fld c4">
+        <label class="lbl" for="fBarcode">الباركود</label>
+        <input id="fBarcode" class="fi" placeholder="امسح أو اكتب الباركود" inputmode="numeric" autocomplete="off"/>
+      </div>
+
+      <div class="fld c5">
+        <label class="lbl" for="tagInp">Tags للبحث السريع</label>
+        <div class="tags-box" id="tagsBox">
+          <input id="tagInp" class="tags-inp" placeholder="اكتب ثم Enter أو فاصلة…"/>
+        </div>
+      </div>
+
+      <div class="fld c6">
+        <span class="lbl" id="unitLbl">نوع وحدة القياس <span class="req">*</span></span>
+        <div class="ut" id="unitTog" role="radiogroup" aria-labelledby="unitLbl">
+          <input type="radio" name="ut" id="ut1" value="piece"  checked/>
+          <label for="ut1">🔢 قطعة</label>
+          <input type="radio" name="ut" id="ut2" value="weight"/>
+          <label for="ut2">⚖️ كجم</label>
+          <input type="radio" name="ut" id="ut3" value="liter"/>
+          <label for="ut3">🧴 لتر</label>
+        </div>
+      </div>
+
+      <div class="fld c6">
+        <label class="lbl" for="fLoc">موقع التخزين</label>
+        <input id="fLoc" class="fi" placeholder="مثال: رف A2"/>
+      </div>
+
+      <!-- ══ ٢: المخزون ══ -->
+      <div class="sec-bar"><span>📦 المخزون</span></div>
+
+      <div class="fld c2">
+        <label class="lbl" for="fQty">الكمية الحالية</label>
+        <div style="position:relative">
+          <input id="fQty" class="fi" type="number" min="0" step="1" value="0"
+                 style="padding-left:36px" aria-describedby="errQty"/>
+          <span id="qtyUnit" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);
+                font-size:11px;color:var(--sl5);font-weight:700;pointer-events:none">قطعة</span>
+        </div>
+        <span class="err-msg" id="errQty" aria-live="polite"></span>
+      </div>
+
+      <div class="fld c2">
+        <label class="lbl" for="fMin">حد الأمان</label>
+        <div style="position:relative">
+          <input id="fMin" class="fi" type="number" min="0" step="1" value="5"
+                 style="padding-left:36px" aria-describedby="errMin"/>
+          <span id="minUnit" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);
+                font-size:11px;color:var(--sl5);font-weight:700;pointer-events:none">قطعة</span>
+        </div>
+        <span class="err-msg" id="errMin" aria-live="polite"></span>
+      </div>
+
+      <div class="fld c3">
+        <label class="lbl" for="fVolume">الحجم / السعة</label>
+        <select id="fVolume" class="fi">
+          <option value="">— اختر —</option>
+          <optgroup label="مللي لتر">
+            <option>100 مل</option><option>200 مل</option><option>250 مل</option>
+            <option>330 مل</option><option>500 مل</option><option>750 مل</option>
+          </optgroup>
+          <optgroup label="لتر">
+            <option>1 لتر</option><option>1.5 لتر</option><option>2 لتر</option>
+            <option>3 لتر</option><option>4 لتر</option><option>5 لتر</option>
+            <option>10 لتر</option>
+          </optgroup>
+          <optgroup label="جرام / كيلو">
+            <option>100 جم</option><option>250 جم</option><option>500 جم</option>
+            <option>1 كجم</option><option>2 كجم</option><option>5 كجم</option>
+          </optgroup>
+          <optgroup label="مقاسات (حفاضات وغيرها)">
+            <option>مقاس 1</option><option>مقاس 2</option><option>مقاس 3</option>
+            <option>مقاس 4</option><option>مقاس 5</option><option>مقاس 6</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="fld c3">
+        <label class="lbl" for="fPack">نوع العبوة</label>
+        <select id="fPack" class="fi">
+          <option value="">— اختر —</option>
+          <option>زجاجة</option><option>كيس</option><option>علبة</option>
+          <option>جركن</option><option>باكيت</option><option>رول</option>
+          <option>دلو</option><option>كرتون</option>
+        </select>
+      </div>
+
+      <div class="fld c2">
+        <label class="lbl" for="fWeight">الوزن (كجم)</label>
+        <input id="fWeight" class="fi" type="number" min="0" step="0.001" placeholder="0.000" aria-describedby="errWeight"/>
+        <span class="err-msg" id="errWeight" aria-live="polite"></span>
+      </div>
+
+      <!-- ══ ٣: الأسعار ══ -->
+      <div class="sec-bar"><span>💰 الأسعار والربحية</span></div>
+
+      <div class="fld c2">
+        <label class="lbl" for="fBuy">سعر الشراء <span class="req">*</span></label>
+        <input id="fBuy" class="fi" type="number" min="0" step="0.01" placeholder="0.00" aria-describedby="errBuy"/>
+        <span class="err-msg" id="errBuy" aria-live="polite"></span>
+      </div>
+
+      <div class="fld c2">
+        <label class="lbl" for="fSell">سعر البيع (قطاعي) <span class="req">*</span></label>
+        <input id="fSell" class="fi" type="number" min="0" step="0.01" placeholder="0.00" aria-describedby="errSell"/>
+        <span class="err-msg" id="errSell" aria-live="polite"></span>
+      </div>
+
+      <div class="c8" style="display:flex;flex-direction:column;gap:5px">
+        <div class="pbar-row">
+          <div class="pnum">
+            <div class="pnum-lbl">سعر الشراء</div>
+            <div class="pnum-val c-rd" id="pCost">—</div>
+          </div>
+          <div class="pnum">
+            <div class="pnum-lbl">سعر البيع</div>
+            <div class="pnum-val c-tl" id="pFinal">—</div>
+          </div>
+          <div class="pnum">
+            <div class="pnum-lbl">ربح الوحدة</div>
+            <div class="pnum-val c-gr" id="pUnit">—</div>
+          </div>
+          <div class="pnum">
+            <div class="pnum-lbl">هامش الربح</div>
+            <div class="pnum-val" id="pMargin" style="color:var(--sl5)">—</div>
+          </div>
+          <div class="pnum" style="min-width:70px">
+            <div class="pnum-lbl">التقييم</div>
+            <div class="pnum-val" id="pBadge" style="font-size:11px">—</div>
+          </div>
+        </div>
+        <div class="pbar-wrap"><div class="pbar" id="pBar"></div></div>
+      </div>
+
+      <!-- ══ ٤: الإعدادات ══ -->
+      <div class="sec-bar"><span>⚙️ الإعدادات</span></div>
+
+      <div class="fld c3">
+        <span class="lbl" aria-hidden="true" style="visibility:hidden">_</span>
+        <div class="tog-compact">
+          <label class="tl2" for="fQuick">⚡ وصول سريع في الكاشير</label>
+          <label class="tog"><input type="checkbox" id="fQuick" aria-label="وصول سريع في الكاشير"/><span class="tog-s"></span></label>
+        </div>
+      </div>
+
+      <div class="fld c3">
+        <span class="lbl" aria-hidden="true" style="visibility:hidden">_</span>
+        <div class="tog-compact">
+          <label class="tl2" for="fActive">🟢 الصنف نشط</label>
+          <label class="tog"><input type="checkbox" id="fActive" checked aria-label="الصنف نشط"/><span class="tog-s"></span></label>
+        </div>
+      </div>
+
+      <div class="fld c3">
+        <span class="lbl" aria-hidden="true" style="visibility:hidden">_</span>
+        <div class="tog-compact">
+          <label class="tl2" for="fOversell">🔄 بيع عند نفاد المخزون</label>
+          <label class="tog"><input type="checkbox" id="fOversell" aria-label="بيع عند نفاد المخزون"/><span class="tog-s"></span></label>
+        </div>
+      </div>
+
+      <div class="fld c3">
+        <span class="lbl" aria-hidden="true" style="visibility:hidden">_</span>
+        <div class="tog-compact">
+          <label class="tl2" for="fComposite">🧩 صنف مركب</label>
+          <label class="tog"><input type="checkbox" id="fComposite" aria-label="صنف مركب"/><span class="tog-s"></span></label>
+        </div>
+      </div>
+
+    </div><!-- end apf -->
+  </div><!-- end page-body -->
+
+  <div class="action-bar">
+    <button type="button" class="btn bt" id="btnSave">💾 حفظ</button>
+    <button type="button" class="btn bg-gr" id="btnSaveNew">💾➕ حفظ وإضافة جديد</button>
+    <button type="button" class="btn bgh" id="btnCancel">✕ إلغاء</button>
+    <span class="save-lbl" id="saveLbl" aria-live="polite"></span>
+  </div>
+
+</div><!-- end main -->
+
+<script>
+let editId = null, editData = null, loadFailed = false, saving = false;
+let catOptions = [];
+const tagSets = { tags: [] };
+const esc = v => escapeHtml(String(v ?? ''));
+const normUnit = u => (typeof UNITS !== 'undefined' && UNITS.includes(u)) ? u : 'piece';
+
+function showFormError(msg) {
+  const el = document.getElementById('formError');
+  el.textContent = '⛔ ' + msg;
+  el.classList.add('show');
+}
+function hideFormError() { document.getElementById('formError').classList.remove('show'); }
+
+/* ── init ─────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', async () => {
+  wireEvents();
+  try {
+    if (typeof openDB === 'function') await openDB();
+    catOptions = await Categories.get();
+    buildCatList(catOptions);
+
+    const id = new URLSearchParams(location.search).get('id');
+    if (id !== null) {
+      editId = parseInt(id, 10);
+      const all = await Products.getAll();
+      editData = Number.isFinite(editId) ? all.find(p => Number(p.id) === editId) : null;
+      if (!editData) {
+        // تعديل منتج غير موجود: خطأ واضح، وممنوع إنشاء شبح
+        loadFailed = true;
+        document.getElementById('pgTitle').textContent = '⛔ منتج غير موجود';
+        showFormError('المنتج المطلوب تعديله غير موجود (ربما تم حذفه). لن يتم إنشاء منتج جديد.');
+        setSaveDisabled(true);
+        _markClean();
+        return;
+      }
+      document.getElementById('pgTitle').textContent = '✏️ تعديل: ' + editData.name;
+      fillForm(editData);
+    }
+  } catch (e) {
+    loadFailed = true;
+    showFormError(e.message || 'تعذّر تحميل البيانات');
+    setSaveDisabled(true);
+  }
+  calcProfit();
+  _markClean(); // نقطة بداية تتبع غير المحفوظ بعد تعبئة الفورم
+});
+
+function wireEvents() {
+  document.getElementById('btnBackup').addEventListener('click', () => Backup.export());
+  document.getElementById('btnBack').addEventListener('click', goBack);
+  document.getElementById('btnCancel').addEventListener('click', goBack);
+  document.getElementById('btnSave').addEventListener('click', () => doSave('stay'));
+  document.getElementById('btnSaveNew').addEventListener('click', () => doSave('new'));
+  document.getElementById('fName').addEventListener('input', e => onNameInput(e.target));
+  document.getElementById('fCatDisp').addEventListener('click', toggleCatDrop);
+  document.getElementById('catSearch').addEventListener('input', filterCats);
+  document.getElementById('catList').addEventListener('click', e => {
+    const opt = e.target.closest('[data-cat],[data-add-cat]');
+    if (!opt) return;
+    if (opt.dataset.addCat !== undefined) addNewCat(opt.dataset.addCat);
+    else selectCat(opt.dataset.cat);
+  });
+  document.addEventListener('click', e => {
+    if (!document.getElementById('catWrap').contains(e.target)) closeCatDrop();
+  });
+  document.getElementById('tagsBox').addEventListener('click', e => {
+    const rm = e.target.closest('[data-remove-tag]');
+    if (rm) { removeTag(Number(rm.dataset.removeTag)); return; }
+    document.getElementById('tagInp').focus();
+  });
+  document.getElementById('tagInp').addEventListener('keydown', addTag);
+  document.querySelectorAll('input[name="ut"]').forEach(r => r.addEventListener('change', onUnitChange));
+  document.getElementById('fBuy').addEventListener('input', calcProfit);
+  document.getElementById('fSell').addEventListener('input', calcProfit);
+  ['fQty', 'fMin', 'fWeight', 'fBuy', 'fSell'].forEach(id =>
+    document.getElementById(id).addEventListener('input', () => clearErr(id)));
+}
+
+async function goBack() {
+  if (saving) return;
+  if (_isDirty() && !await confirmDlg('البيانات غير محفوظة. هل تريد الخروج؟')) return;
+  _markClean();
+  location.href = 'products.html';
+}
+
+/* ══ Searchable Category Dropdown ══════════ */
+function buildCatList(list, query = '') {
+  const el = document.getElementById('catList');
+  const filtered = list.filter(c => c.includes(query));
+  let html = filtered.map(c =>
+    `<div class="ss-opt" role="option" data-cat="${esc(c)}">${esc(c)}</div>`
+  ).join('');
+  if (!filtered.length) html = `<div class="ss-opt no-res">لا نتائج</div>`;
+  if (query && !list.includes(query)) {
+    html += `<div class="ss-opt add-new" role="option" data-add-cat="${esc(query)}">➕ إضافة "${esc(query)}"</div>`;
+  }
+  el.innerHTML = html;
+}
+
+function toggleCatDrop() {
+  const drop = document.getElementById('catDrop');
+  if (drop.classList.contains('open')) { closeCatDrop(); return; }
+  drop.classList.add('open');
+  document.getElementById('fCatDisp').setAttribute('aria-expanded', 'true');
+  document.getElementById('catSearch').value = '';
+  buildCatList(catOptions);
+  setTimeout(() => document.getElementById('catSearch').focus(), 50);
+}
+
+function closeCatDrop() {
+  document.getElementById('catDrop').classList.remove('open');
+  document.getElementById('fCatDisp').setAttribute('aria-expanded', 'false');
+}
+
+function filterCats() {
+  buildCatList(catOptions, document.getElementById('catSearch').value.trim());
+}
+
+function selectCat(val) {
+  document.getElementById('fCat').value = val;
+  document.getElementById('fCatDisp').value = val;
+  document.getElementById('fCatDisp').classList.remove('has-err');
+  document.getElementById('errCat').style.display = 'none';
+  closeCatDrop();
+}
+
+async function addNewCat(val) {
+  const name = String(val || '').trim();
+  if (!name) return;
+  try {
+    await Categories.add(name); // القسم الجديد بيتحفظ في القائمة الموحدة
+    catOptions = await Categories.get();
+    if (!catOptions.includes(name)) catOptions.push(name);
+    selectCat(name);
+    toast('تم إضافة القسم ✓');
+  } catch (e) {
+    toast(e.message || 'تعذّر إضافة القسم', 'error');
+  }
+}
+
+/* ══ Unit Toggle (piece / weight / liter فقط) ══ */
+function currentUnit() {
+  return normUnit(document.querySelector('input[name="ut"]:checked')?.value);
+}
+function onUnitChange() {
+  const u = unitLabel({ unit_type: currentUnit() });
+  document.getElementById('qtyUnit').textContent = u;
+  document.getElementById('minUnit').textContent = u;
+  const step = currentUnit() === 'piece' ? '1' : '0.01';
+  document.getElementById('fQty').step = step;
+  document.getElementById('fMin').step = step;
+}
+
+/* ══ Tags ════════════════════════════════ */
+function addTag(e) {
+  if (e.key !== 'Enter' && e.key !== ',') return;
+  e.preventDefault();
+  flushTagInput();
+}
+function flushTagInput() {
+  const inp = document.getElementById('tagInp');
+  inp.value.split(',').map(s => s.trim()).filter(Boolean).forEach(val => {
+    if (!tagSets.tags.includes(val)) tagSets.tags.push(val);
+  });
+  inp.value = '';
+  renderTags();
+}
+function renderTags() {
+  const box = document.getElementById('tagsBox');
+  const inp = document.getElementById('tagInp');
+  box.innerHTML = '';
+  tagSets.tags.forEach((t, i) => {
+    const pill = document.createElement('span');
+    pill.className = 'tag';
+    const txt = document.createElement('span');
+    txt.textContent = t; // نص خام، لا HTML
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '×';
+    btn.dataset.removeTag = i;
+    btn.setAttribute('aria-label', 'حذف الوسم ' + t);
+    pill.append(txt, btn);
+    box.appendChild(pill);
+  });
+  box.appendChild(inp);
+}
+function removeTag(i) { tagSets.tags.splice(i, 1); renderTags(); }
+
+/* ══ Profit Calc ════════════════════════ */
+function calcProfit() {
+  const buy  = parseFloat(document.getElementById('fBuy').value)  || 0;
+  const sell = parseFloat(document.getElementById('fSell').value) || 0;
+  const profit = sell - buy;
+  const margin = sell > 0 ? profit / sell * 100 : 0;
+  const col = margin >= 20 ? 'var(--gr)' : margin >= 5 ? 'var(--am)' : 'var(--rd)';
+
+  setText('pCost',   buy  > 0 ? buy.toFixed(2)  + ' ج' : '—');
+  setText('pFinal',  sell > 0 ? sell.toFixed(2) + ' ج' : '—');
+  setText('pUnit',   buy > 0 && sell > 0 ? profit.toFixed(2) + ' ج' : '—');
+  setText('pMargin', sell > 0 ? margin.toFixed(1) + '%' : '—');
+  const mEl = document.getElementById('pMargin');
+  if (mEl && sell > 0) mEl.style.color = col;
+  const bar = document.getElementById('pBar');
+  if (bar) { bar.style.width = Math.min(100, Math.max(0, margin)) + '%'; bar.style.background = col; }
+  const badge = document.getElementById('pBadge');
+  if (badge && sell > 0) {
+    badge.textContent = margin >= 20 ? 'ممتاز ✓' : margin >= 10 ? 'جيد' : margin >= 5 ? 'مقبول' : 'منخفض ⚠';
+    badge.style.color = col;
+  }
+}
+
+/* ══ Validation ═════════════════════════ */
+const ERR_FOR = { fName: 'errName', fCatDisp: 'errCat', fQty: 'errQty', fMin: 'errMin',
+                  fWeight: 'errWeight', fBuy: 'errBuy', fSell: 'errSell' };
+function setErr(fieldId, msg) {
+  const f = document.getElementById(fieldId);
+  const e = document.getElementById(ERR_FOR[fieldId]);
+  if (f) { f.classList.add('has-err'); f.setAttribute('aria-invalid', 'true'); }
+  if (e) { e.textContent = msg; e.style.display = 'block'; }
+}
+function clearErr(fieldId) {
+  const f = document.getElementById(fieldId);
+  const e = document.getElementById(ERR_FOR[fieldId]);
+  if (f) { f.classList.remove('has-err'); f.removeAttribute('aria-invalid'); }
+  if (e) e.style.display = 'none';
+}
+function onNameInput(inp) {
+  if (inp.value.trim()) clearErr('fName'); else setErr('fName', 'مطلوب');
+}
+
+function numRaw(id) {
+  const v = document.getElementById(id).value;
+  return v === '' ? NaN : parseFloat(v);
+}
+
+function validate() {
+  Object.keys(ERR_FOR).forEach(clearErr);
+  const errors = [];
+  const fail = (id, msg) => { setErr(id, msg); errors.push({ id, msg }); };
+
+  if (!gv('fName').trim()) fail('fName', 'اسم الصنف مطلوب');
+  if (!gv('fCat')) fail('fCatDisp', 'القسم مطلوب');
+
+  const buy = numRaw('fBuy'), sell = numRaw('fSell');
+  if (!Number.isFinite(buy) || buy < 0) fail('fBuy', 'سعر الشراء مطلوب ولا يمكن أن يكون سالباً');
+  if (!Number.isFinite(sell) || sell <= 0) fail('fSell', 'سعر البيع يجب أن يكون أكبر من صفر');
+  else if (Number.isFinite(buy) && sell < buy) fail('fSell', 'سعر البيع لا يمكن أن يكون أقل من سعر الشراء');
+
+  const qty = numRaw('fQty'), min = numRaw('fMin');
+  if (!Number.isFinite(qty) || qty < 0) fail('fQty', 'المخزون لا يمكن أن يكون سالباً');
+  else if (currentUnit() === 'piece' && !Number.isInteger(qty)) fail('fQty', 'كمية القطعة يجب أن تكون عدداً صحيحاً');
+  if (!Number.isFinite(min) || min < 0) fail('fMin', 'حد الأمان لا يمكن أن يكون سالباً');
+  else if (currentUnit() === 'piece' && !Number.isInteger(min)) fail('fMin', 'حد أمان القطعة يجب أن يكون عدداً صحيحاً');
+
+  const weightRaw = document.getElementById('fWeight').value;
+  if (weightRaw !== '' && (!Number.isFinite(parseFloat(weightRaw)) || parseFloat(weightRaw) < 0))
+    fail('fWeight', 'الوزن لا يمكن أن يكون سالباً');
+
+  if (errors.length) {
+    toast(errors[0].msg, 'warning');
+    document.getElementById(errors[0].id)?.focus();
+    return false;
+  }
+  return true;
+}
+
+/* ══ Collect ════════════════════════════ */
+function collect() {
+  flushTagInput();
+  const unit = currentUnit();
+  const active = document.getElementById('fActive').checked;
+  const data = {
+    ...(editData || {}),
+    name:             gv('fName').trim(),
+    category:         gv('fCat'),
+    brand:            gv('fBrand').trim(),
+    supplier_main:    gv('fSupplier').trim(),
+    barcode:          gv('fBarcode').trim(),
+    tags:             [...tagSets.tags],
+    unit_type:        unit,
+    unit_label:       unitLabel({ unit_type: unit }),
+    stock_quantity:   parseFloat(gv('fQty')) || 0,
+    min_stock_level:  parseFloat(gv('fMin')) || 0,
+    volume:           gv('fVolume'),
+    pack_type:        gv('fPack'),
+    weight:           parseFloat(gv('fWeight')) || 0,
+    storage_location: gv('fLoc').trim(),
+    is_composite:     document.getElementById('fComposite').checked,
+    purchase_price:   parseFloat(gv('fBuy')) || 0,
+    selling_price:    parseFloat(gv('fSell')) || 0,
+    quick_access:     document.getElementById('fQuick').checked,
+    is_active:        active,
+    allow_oversell:   document.getElementById('fOversell').checked,
+    status:           active ? 'active' : 'inactive',
+    created_at:       editData?.created_at || new Date().toISOString(),
+    updated_at:       new Date().toISOString(),
+  };
+  delete data.edit_permission; // لا توجد حسابات/صلاحيات — لا ندّعيها
+  if (!editId) delete data.id;
+  return data;
+}
+
+/* ══ Save ════════════════════════════════ */
+function setSaveDisabled(disabled) {
+  document.getElementById('btnSave').disabled = disabled;
+  document.getElementById('btnSaveNew').disabled = disabled;
+}
+
+async function doSave(mode) {
+  if (saving) return; // منع الحفظ المزدوج (أزرار + Ctrl+S)
+  if (loadFailed || (editId && !editData)) {
+    showFormError('المنتج المطلوب تعديله غير موجود. لن يتم إنشاء منتج جديد.');
+    toast('المنتج غير موجود', 'error');
+    return;
+  }
+  if (!validate()) return;
+
+  saving = true;
+  setSaveDisabled(true);
+  hideFormError();
+  const prog = document.getElementById('saveProg');
+  const lbl = document.getElementById('saveLbl');
+  lbl.textContent = '⏳ جارٍ الحفظ…';
+  prog.style.display = 'block'; prog.style.width = '60%';
+
+  try {
+    const data = collect();
+    // قسم قديم/جديد مش في القائمة الموحدة يتحفظ فيها قبل حفظ المنتج
+    if (data.category && !catOptions.includes(data.category)) {
+      await Categories.add(data.category);
+      catOptions = await Categories.get();
+    }
+    if (editId) { data.id = editId; await Products.update(data); }
+    else        { await Products.add(data); }
+    prog.style.width = '100%';
+    lbl.textContent = '✅ تم الحفظ';
+    toast(editId ? 'تم تحديث الصنف ✓' : 'تم إضافة الصنف ✓');
+    _markClean(); // تصفير تتبع غير المحفوظ بعد الحفظ
+    setTimeout(() => {
+      prog.style.display = 'none';
+      location.href = mode === 'new' ? 'add-product.html' : 'products.html';
+    }, 500);
+  } catch (e) {
+    // includes رفض الاسم المكرر / تعديل غير موجود من طبقة البيانات
+    prog.style.display = 'none';
+    lbl.textContent = '❌ فشل الحفظ';
+    showFormError(e.message || 'حدث خطأ أثناء الحفظ');
+    toast(e.message || 'حدث خطأ', 'error');
+    saving = false;
+    setSaveDisabled(false);
+  }
+}
+
+/* ══ Fill (edit mode) ══════════════════ */
+function svSelect(id, val) {
+  const el = document.getElementById(id);
+  if (!el || val == null || val === '') return;
+  // قيمة غير موجودة في الخيارات تتضاف كخيار حتى لا تتمسح عند الحفظ
+  if (![...el.options].some(o => o.value === String(val))) {
+    const o = document.createElement('option');
+    o.value = String(val); o.textContent = String(val);
+    el.appendChild(o);
+  }
+  el.value = String(val);
+}
+
+function fillForm(p) {
+  sv('fName',     p.name);
+  sv('fBrand',    p.brand);
+  sv('fSupplier', p.supplier_main ?? p.supplier);
+  sv('fBarcode',  p.barcode);
+  sv('fQty',      p.stock_quantity);
+  sv('fMin',      p.min_stock_level ?? 5);
+  svSelect('fVolume', p.volume);
+  svSelect('fPack',   p.pack_type);
+  sv('fWeight',   p.weight);
+  sv('fLoc',      p.storage_location);
+  sv('fBuy',      p.purchase_price);
+  sv('fSell',     p.selling_price);
+
+  if (p.category) {
+    if (!catOptions.includes(p.category)) catOptions.push(p.category); // يفضل ظاهر ومختار
+    selectCat(p.category);
+  }
+
+  const radio = document.querySelector(`input[name="ut"][value="${normUnit(p.unit_type)}"]`);
+  if (radio) radio.checked = true;
+  onUnitChange();
+
+  chk('fComposite', !!p.is_composite);
+  chk('fQuick',     !!p.quick_access);
+  chk('fActive',    p.is_active !== false);
+  chk('fOversell',  !!p.allow_oversell);
+
+  tagSets.tags = Array.isArray(p.tags) ? [...p.tags] : (p.tags ? [String(p.tags)] : []);
+  renderTags();
+  calcProfit();
+}
+
+/* ══ Helpers ════════════════════════════ */
+function gv(id)        { return document.getElementById(id)?.value || ''; }
+function sv(id, val)   { const el = document.getElementById(id); if (el && val != null) el.value = val; }
+function chk(id, b)    { const el = document.getElementById(id); if (el) el.checked = !!b; }
+function setText(id, h){ const el = document.getElementById(id); if (el) el.textContent = h; }
+
+/* Ctrl+S / Escape */
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    if (!saving) doSave('stay');
+  }
+  if (e.key === 'Escape' && !saving) {
+    if (document.querySelector('.ov')) return; // مودال تأكيد مفتوح
+    else if (document.getElementById('catDrop').classList.contains('open')) closeCatDrop();
+    else goBack();
+  }
+});
+
+// ── تتبع التغييرات: كل الحقول ──────────────────────────
+let _initialState = '';
+function _getFormState() {
+  const fields = {};
+  document.querySelectorAll('#apf input, #apf select, #apf textarea').forEach(el => {
+    if (el.id === 'catSearch') return; // بحث القسم مش بيانات
+    const key = el.id || (el.name + ':' + el.value);
+    fields[key] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
+  });
+  fields._tags = [...tagSets.tags];
+  return JSON.stringify(fields);
+}
+function _isDirty() { return _initialState !== '' && _getFormState() !== _initialState; }
+function _markClean() { _initialState = _getFormState(); }
+
+window.addEventListener('beforeunload', e => {
+  if (_isDirty()) { e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+</body>
+</html>

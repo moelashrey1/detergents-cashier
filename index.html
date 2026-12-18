@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="theme-color" content="#0f766e"/>
+<title>لوحة التحكم — محل المنظفات</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="stylesheet" href="app.css"/>
+<script src="app.js"></script>
+<script src="chart.min.js" onerror="window._chartJsFailed=true"></script>
+</head>
+<body>
+<a class="skip-link" href="#mainContent">تخطَّ إلى المحتوى</a>
+<aside class="sidebar" aria-label="الشريط الجانبي">
+  <div class="sb-brand"><span class="logo" aria-hidden="true">🧴</span><h2 id="sbBrand">محل المنظفات</h2><p id="sbSub">نظام إدارة المبيعات</p></div>
+  <nav class="sb-nav" aria-label="التنقل الرئيسي">
+    <a href="index.html"    class="nav-link active" aria-current="page"><span class="ni" aria-hidden="true">🏠</span> لوحة التحكم</a>
+    <a href="sales.html"    class="nav-link"><span class="ni" aria-hidden="true">🛒</span> المبيعات</a>
+    <a href="products.html" class="nav-link"><span class="ni" aria-hidden="true">📦</span> المنتجات والواردات</a>
+    <a href="expenses.html" class="nav-link"><span class="ni" aria-hidden="true">💸</span> المصروفات والتقارير</a>
+    <a href="settings.html" class="nav-link"><span class="ni" aria-hidden="true">⚙️</span> الإعدادات</a>
+  </nav>
+  <div class="sb-foot"><button type="button" data-action="backup" class="btn bgh bblk bsm">💾 نسخ احتياطي</button></div>
+</aside>
+
+<main class="main" id="mainContent" tabindex="-1">
+  <div class="topbar">
+    <div><div class="tb-title">🏠 لوحة التحكم</div><div class="tb-sub" id="pgDate">—</div></div>
+    <div class="tb-right">
+      <span id="lowWrap" style="display:none">
+        <a href="products.html" class="bdg br3" id="lowBdg" aria-label="عرض المنتجات الناقصة في صفحة المنتجات">⚠ منتجات ناقصة</a>
+      </span>
+      <a href="sales.html" class="btn bt">🛒 بدء البيع</a>
+    </div>
+  </div>
+
+  <div class="page">
+
+    <!-- بطاقات اليوم — Skeleton أثناء التحميل -->
+    <section class="grid4 gap3 mb4" id="todayCards" aria-label="ملخص اليوم" aria-live="polite" aria-busy="true">
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+      <div class="sk-card" aria-hidden="true"><div class="skeleton sk-line sk-title"></div><div class="skeleton sk-line sk-half" style="height:28px"></div><div class="skeleton sk-line sk-third"></div></div>
+    </section>
+
+    <div class="grid12 gap3 mb4">
+      <section class="gc8 card" aria-labelledby="hChartWeek">
+        <div class="card-head"><h3 id="hChartWeek">📈 مبيعات آخر 7 أيام</h3></div>
+        <canvas id="chartWeek" height="110" role="img" aria-label="رسم بياني للمبيعات الفعلية في آخر سبعة أيام">رسم مبيعات آخر سبعة أيام</canvas>
+      </section>
+      <section class="gc4 card" aria-labelledby="hRecent">
+        <div class="card-head"><h3 id="hRecent">🕐 آخر المبيعات</h3></div>
+        <div id="recentSales" aria-live="polite">
+          <div style="padding:8px 12px;display:flex;flex-direction:column;gap:10px" aria-hidden="true">
+            <div class="skeleton sk-line sk-full"></div>
+            <div class="skeleton sk-line sk-full"></div>
+            <div class="skeleton sk-line sk-full"></div>
+            <div class="skeleton sk-line sk-full"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card mb4" id="lowCard" style="display:none" aria-labelledby="hLow">
+      <div class="card-head">
+        <h3 id="hLow">⚠️ منتجات تحت حد الأمان</h3>
+        <a href="products.html" class="btn br bsm">إدارة المخزون</a>
+      </div>
+      <div id="lowList"></div>
+    </section>
+
+    <section class="card" aria-labelledby="hMonth">
+      <div class="card-head">
+        <h3 id="hMonth">📅 ملخص الشهر الحالي</h3>
+        <span class="bdg bgy" id="monthLbl"></span>
+      </div>
+      <div class="grid4 gap3 mt3" id="monthCards" aria-live="polite" aria-busy="true">
+        <div class="skeleton sk-line sk-full" style="height:80px;border-radius:8px" aria-hidden="true"></div>
+        <div class="skeleton sk-line sk-full" style="height:80px;border-radius:8px" aria-hidden="true"></div>
+        <div class="skeleton sk-line sk-full" style="height:80px;border-radius:8px" aria-hidden="true"></div>
+        <div class="skeleton sk-line sk-full" style="height:80px;border-radius:8px" aria-hidden="true"></div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+// ── Helpers ────────────────────────────────────────────────
+const esc = v => escapeHtml(String(v ?? ''));
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+const r2  = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
+
+// الربح الفعلي: total_profit أصلًا بعد الخصم − returned_profit
+// المبيعات الفعلية: net_amount (أو final_amount قديمًا) − returned_amount
+const saleNet    = s => num(s.net_amount ?? s.final_amount) - num(s.returned_amount);
+const saleProfit = s => num(s.total_profit) - num(s.returned_profit);
+
+// دالة واحدة لكل الإجماليات
+function totals(sales = [], exps = []) {
+  const t = { count: sales.length, net: 0, profit: 0, expenses: 0, netProfit: 0 };
+  for (const s of sales) { t.net += saleNet(s); t.profit += saleProfit(s); }
+  for (const e of exps)  t.expenses += num(e.amount);
+  t.netProfit = t.profit - t.expenses;
+  return t;
+}
+const unitText = u => u === 'weight' ? 'كجم' : u === 'liter' ? 'لتر' : 'قطعة';
+
+// تاريخ محلي YYYY-MM-DD من مكوّنات محلية (لا toISOString/UTC)
+function localDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  try {
+    if (btn.dataset.action === 'backup' && typeof Backup !== 'undefined') await Backup.export();
+    else if (btn.dataset.action === 'retry') await loadDashboard();
+  } catch (err) {
+    toast('حدث خطأ: ' + (err && err.message ? err.message : err), 'error');
+  }
+});
+
+// خطأ مرئي بدل Skeleton لا ينتهي
+function showLoadError(err) {
+  const msg = esc(err && err.message ? err.message : err || 'خطأ غير معروف');
+  const box = `<div class="load-error" role="alert" style="grid-column:1/-1">
+      <span aria-hidden="true">⚠️</span>
+      <span>تعذّر تحميل البيانات: ${msg}</span>
+      <button type="button" class="btn bg-rd bsm" data-action="retry">إعادة المحاولة</button>
+    </div>`;
+  for (const id of ['todayCards', 'monthCards']) {
+    const el = document.getElementById(id);
+    el.innerHTML = box;
+    el.setAttribute('aria-busy', 'false');
+  }
+  document.getElementById('recentSales').innerHTML = box;
+  // رسم الأسبوع: رسالة بدل Canvas فارغ
+  const c = document.getElementById('chartWeek');
+  c.style.display = 'none';
+  if (!c.parentNode.querySelector(':scope > .chart-fallback')) {
+    const fb = document.createElement('div');
+    fb.className = 'chart-fallback';
+    fb.setAttribute('role', 'alert');
+    fb.textContent = '⚠️ تعذّر تحميل بيانات الرسم البياني';
+    c.parentNode.insertBefore(fb, c);
+  }
+  if (typeof toast === 'function') toast('خطأ في تحميل البيانات: ' + (err && err.message ? err.message : err), 'error');
+}
+
+function cardHtml(c, big) {
+  return `
+    <div class="${big ? 'card' : ''}" style="${big ? 'padding:16px;' : 'background:var(--sl1);border-radius:8px;padding:14px;'}text-align:center">
+      <div style="font-size:${big ? 28 : 22}px;margin-bottom:${big ? 8 : 5}px" aria-hidden="true">${esc(c.ic)}</div>
+      <div style="font-size:${big ? 20 : 16}px;font-weight:900;line-height:1.2" class="${esc(c.cls)}">
+        ${esc(c.val)}${c.suf ? `<span style="font-size:${big ? 12 : 11}px;font-weight:400;margin-right:4px">${esc(c.suf)}</span>` : ''}
+      </div>
+      <div class="fs12 c-mu mt1">${esc(c.lbl)}</div>
+    </div>`;
+}
+
+window.addEventListener('DOMContentLoaded', loadDashboard);
+
+async function loadDashboard() {
+  const today = todayStr(); // محلي (القاهرة) من app.js
+  const selMonth = today.slice(0, 7);
+  const [ty, tm, td] = today.split('-').map(Number);
+  document.getElementById('pgDate').textContent = fDLong(today);
+  document.getElementById('monthLbl').textContent =
+    new Date(ty, tm - 1, 1).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+
+  let sales, products, expenses;
+  try {
+    [sales, products, expenses] = await Promise.all([
+      Sales.getAll(), Products.getAll(), Expenses.getAll()
+    ]);
+  } catch (e) {
+    showLoadError(e);
+    return;
+  }
+
+  try {
+    const todaySales = sales.filter(s => s.date && String(s.date).startsWith(today));
+    const monthSales = sales.filter(s => s.date && String(s.date).slice(0, 7) === selMonth);
+    const monthExps  = expenses.filter(e => e.date && String(e.date).slice(0, 7) === selMonth);
+    const tt = totals(todaySales);
+    const mt = totals(monthSales, monthExps);
+    // النواقص: المنتجات النشطة فقط
+    const lowProds = products.filter(p =>
+      p.is_active !== false && num(p.stock_quantity) <= num(p.min_stock_level));
+
+    // ── بطاقات اليوم (بالتاريخ المحلي والربح الفعلي بعد المرتجعات) ──
+    const todayCards = document.getElementById('todayCards');
+    todayCards.innerHTML = [
+      { ic: '🧾', lbl: 'فواتير اليوم',    val: tt.count,             cls: '',     suf: 'فاتورة' },
+      { ic: '💰', lbl: 'مبيعات اليوم',    val: fCurrency(tt.net),    cls: 'c-tl', suf: '' },
+      { ic: '📈', lbl: 'أرباح اليوم',     val: fCurrency(tt.profit), cls: tt.profit >= 0 ? 'c-gr' : 'c-rd', suf: '' },
+      { ic: '📦', lbl: 'منتجات ناقصة',    val: lowProds.length,      cls: lowProds.length ? 'c-rd' : 'c-gr', suf: 'منتج' },
+    ].map(c => cardHtml(c, true)).join('');
+    todayCards.setAttribute('aria-busy', 'false');
+
+    // ── آخر 5 مبيعات (بالصافي الفعلي) ────────────────────
+    const recent = [...sales].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
+    document.getElementById('recentSales').innerHTML = recent.length
+      ? recent.map(s => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-bottom:1px solid var(--bdr);font-size:12.5px">
+          <div>
+            <div class="fw7">${esc(s.invoice_number)}</div>
+            <div class="c-mu fs12">${esc(fDShort(s.date))}</div>
+          </div>
+          <div class="fw7 c-tl">${esc(fCurrency(saleNet(s)))}</div>
+        </div>`).join('')
+      : '<p class="c-mu fs12" style="text-align:center;padding:24px">لا توجد مبيعات بعد</p>';
+
+    // ── المنتجات الناقصة (قبل الرسم — تظهر حتى لو غاب Chart) ──
+    if (lowProds.length) {
+      document.getElementById('lowWrap').style.display = '';
+      document.getElementById('lowBdg').textContent = `⚠ ${lowProds.length} منتج ناقص`;
+      document.getElementById('lowCard').style.display = '';
+      document.getElementById('lowList').innerHTML = `<div class="tw"><table>
+        <caption class="sr-only">منتجات نشطة مخزونها عند حد الأمان أو أقل</caption>
+        <thead><tr><th scope="col">المنتج</th><th scope="col">المخزون</th><th scope="col">حد الأمان</th></tr></thead>
+        <tbody>${lowProds.map(p => `<tr>
+          <td class="fw7">${esc(p.name)}</td>
+          <td class="c-rd fw7">${esc(fNum(p.stock_quantity))} ${esc(unitText(p.unit_type))}</td>
+          <td class="c-mu">${esc(fNum(p.min_stock_level))} ${esc(unitText(p.unit_type))}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+    } else {
+      document.getElementById('lowWrap').style.display = 'none';
+      document.getElementById('lowCard').style.display = 'none';
+    }
+
+    // ── ملخص الشهر ────────────────────────────────────────
+    const monthCards = document.getElementById('monthCards');
+    monthCards.innerHTML = [
+      { ic: '🧾', lbl: 'فواتير الشهر',  val: mt.count,               cls: '',     suf: 'فاتورة' },
+      { ic: '💰', lbl: 'مبيعات الشهر',  val: fCurrency(mt.net),      cls: 'c-tl', suf: '' },
+      { ic: '💸', lbl: 'مصروفات',       val: fCurrency(mt.expenses), cls: 'c-rd', suf: '' },
+      { ic: '📈', lbl: 'صافي الربح',    val: fCurrency(mt.netProfit), cls: mt.netProfit >= 0 ? 'c-gr' : 'c-rd', suf: '' },
+    ].map(c => cardHtml(c, false)).join('');
+    monthCards.setAttribute('aria-busy', 'false');
+
+    // ── رسم 7 أيام — Chart guard حول الرسم فقط ────────────
+    renderWeekChart(sales, today, ty, tm, td);
+  } catch (e) {
+    showLoadError(e);
+  }
+}
+
+let weekChartInst = null;
+function renderWeekChart(sales, today, ty, tm, td) {
+  try { if (weekChartInst) weekChartInst.destroy(); } catch (_) {}
+  weekChartInst = null;
+  const canvas = document.getElementById('chartWeek');
+  const oldFb = canvas.parentNode.querySelector(':scope > .chart-fallback');
+  if (typeof Chart === 'undefined') {
+    canvas.style.display = 'none';
+    if (!oldFb) {
+      const fb = document.createElement('div');
+      fb.className = 'chart-fallback';
+      fb.setAttribute('role', 'status');
+      fb.textContent = '📶 تعذّر تحميل الرسم البياني — باقي البيانات ظاهرة بالأسفل';
+      canvas.parentNode.insertBefore(fb, canvas);
+    }
+    return;
+  }
+  if (oldFb) oldFb.remove();
+  canvas.style.display = '';
+
+  // آخر 7 أيام بالتاريخ المحلي انطلاقًا من todayStr()
+  const days7 = Array.from({ length: 7 }, (_, i) =>
+    localDateStr(new Date(ty, tm - 1, td - 6 + i)));
+  const data7 = days7.map(d =>
+    r2(totals(sales.filter(s => s.date && String(s.date).startsWith(d))).net));
+  const labels7 = days7.map(d => fDWeek(d));
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const gridC = isDark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)';
+  const tickC = isDark ? '#a8b8cc' : '#52657d';
+
+  weekChartInst = new Chart(canvas, {
+    type: 'bar',
+    data: { labels: labels7, datasets: [{ label: 'المبيعات الفعلية', data: data7,
+      backgroundColor: days7.map(d => d === today ? '#0d9488' : 'rgba(13,148,136,.45)'),
+      borderRadius: 6, borderSkipped: false }] },
+    options: { responsive: true, plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => fCurrency(ctx.raw) } } },
+      scales: { x: { grid: { color: gridC }, ticks: { color: tickC } },
+                y: { grid: { color: gridC }, ticks: { color: tickC, callback: v => v.toFixed(0) + ' ج' } } } }
+  });
+}
+</script>
+</body>
+</html>

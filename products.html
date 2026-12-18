@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>المنتجات — محل المنظفات</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="stylesheet" href="app.css"/>
+<script src="app.js"></script>
+<script src="xlsx.min.js"></script>
+<style>
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+tr.row-inactive{opacity:.55}
+.page-error{display:none;margin-bottom:14px}
+.page-error.show{display:flex}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sb-brand"><span class="logo">🧴</span><h2 id="sbBrand">محل المنظفات</h2><p id="sbSub">نظام إدارة المبيعات</p></div>
+  <nav class="sb-nav">
+    <a href="index.html"    class="nav-link"><span class="ni">🏠</span> لوحة التحكم</a>
+    <a href="sales.html"    class="nav-link"><span class="ni">🛒</span> المبيعات</a>
+    <a href="products.html" class="nav-link active" aria-current="page"><span class="ni">📦</span> المنتجات والواردات</a>
+    <a href="expenses.html" class="nav-link"><span class="ni">💸</span> المصروفات والتقارير</a>
+    <a href="settings.html" class="nav-link"><span class="ni">⚙️</span> الإعدادات</a>
+  </nav>
+  <div class="sb-foot"><button type="button" id="btnBackup" class="btn bgh bblk bsm">💾 نسخ احتياطي</button></div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div><div class="tb-title">📦 المنتجات والواردات</div><div class="tb-sub" id="pgSub">—</div></div>
+    <div class="tb-right" id="pgActions"></div>
+  </div>
+  <div class="page">
+    <div id="pageError" class="alt page-error" role="alert" style="background:var(--rdl,#fee2e2);border:1px solid var(--rd);color:var(--rd)">
+      <span style="font-size:20px">⛔</span>
+      <div style="flex:1"><div class="fw7">حدث خطأ</div><div id="pageErrorMsg"></div></div>
+      <button type="button" class="btn bgh bsm" data-action="retry">إعادة المحاولة</button>
+    </div>
+    <div id="tabsWrap">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab" data-tab="tProds" role="tab">📦 المنتجات</button>
+        <button type="button" class="tab" data-tab="tPurch" role="tab">🚚 الواردات</button>
+      </div>
+
+      <!-- ── تاب المنتجات ── -->
+      <div class="tab-pane" id="tProds">
+        <div class="card mb4">
+          <div class="cb" style="padding:12px 14px">
+            <div style="display:grid;grid-template-columns:1fr 185px 150px;gap:10px;align-items:center">
+              <div class="sw-w"><span class="swi" aria-hidden="true">🔍</span>
+                <label class="sr-only" for="prodSearch">بحث في المنتجات</label>
+                <input id="prodSearch" type="search" placeholder="بحث بالاسم أو القسم أو العلامة أو المورد أو الباركود…"/></div>
+              <label class="sr-only" for="prodCat">تصفية حسب القسم</label>
+              <select id="prodCat" class="fi"><option value="">كل الأقسام</option></select>
+              <label class="sr-only" for="prodType">تصفية حسب نوع الوحدة</label>
+              <select id="prodType" class="fi">
+                <option value="">كل الأنواع</option>
+                <option value="piece">قطعة</option>
+                <option value="weight">سايب / كجم</option>
+                <option value="liter">لتر</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="card"><div class="tw" style="border:none;border-radius:0">
+          <table><thead><tr><th>#</th><th>المنتج</th><th>القسم</th><th>النوع</th>
+            <th>سعر الشراء</th><th>سعر البيع</th><th>المخزون</th><th>الأمان</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="prodBody"></tbody></table>
+        </div></div>
+      </div>
+
+      <!-- ── تاب الواردات ── -->
+      <div class="tab-pane" id="tPurch">
+        <div id="lowAlertBox"></div>
+        <div class="card mb4">
+          <div class="cb" style="padding:12px 14px">
+            <div class="f-bw">
+              <span class="ct" id="purSub">—</span>
+              <span>
+                <label class="sr-only" for="purMonth">شهر الواردات</label>
+                <input type="month" id="purMonth" class="fi" style="width:150px"/>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="card"><div class="tw" style="border:none;border-radius:0">
+          <table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th>
+            <th>الإجمالي</th><th>المورد</th><th>التاريخ</th><th></th></tr></thead>
+          <tbody id="purBody"></tbody></table>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let allProds = [];
+let searchTimer = null;
+
+const normUnit = u => (typeof UNITS !== 'undefined' && UNITS.includes(u)) ? u : 'piece';
+const isActive = p => p.is_active !== false;
+const esc = v => escapeHtml(String(v ?? ''));
+
+function showPageError(msg) {
+  const box = document.getElementById('pageError');
+  document.getElementById('pageErrorMsg').textContent = msg || 'حدث خطأ غير متوقع';
+  box.classList.add('show');
+}
+function hidePageError() { document.getElementById('pageError').classList.remove('show'); }
+
+function setActions(tab) {
+  const actions = document.getElementById('pgActions');
+  if (tab === 'tPurch') {
+    document.getElementById('pgSub').textContent = 'تسجيل الواردات وتزويد المخزن';
+    actions.innerHTML = '<button type="button" data-action="new-purchase" class="btn bt">➕ وارد جديد</button>';
+  } else {
+    actions.innerHTML =
+      '<button type="button" data-action="new-product" class="btn bt">➕ منتج جديد</button>' +
+      '<button type="button" data-action="export" class="btn bg-am">📥 تصدير Excel</button>';
+  }
+}
+
+async function init() {
+  hidePageError();
+  try {
+    await openDB(); await seedData();
+    allProds = await Products.getAll();
+    await fillCats();
+    document.getElementById('purMonth').value = todayStr().slice(0, 7);
+    setActions('tProds');
+    renderProds();
+  } catch (e) {
+    showPageError(e.message || 'تعذّر تحميل المنتجات');
+    document.getElementById('prodBody').innerHTML =
+      `<tr><td colspan="10"><div class="empty"><span class="ei">⛔</span><p>${esc(e.message || 'تعذّر تحميل المنتجات')}</p></div></td></tr>`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initTabs(document.getElementById('tabsWrap'));
+  document.getElementById('btnBackup').addEventListener('click', () => Backup.export());
+
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', async () => {
+    setActions(t.dataset.tab);
+    if (t.dataset.tab === 'tProds') renderProds();
+    else { await renderPurch(); renderLowAlert(); }
+  }));
+
+  document.getElementById('pgActions').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]'); if (!btn) return;
+    if (btn.dataset.action === 'new-product') location.href = 'add-product.html';
+    else if (btn.dataset.action === 'export') exportProdsXL();
+    else if (btn.dataset.action === 'new-purchase') openPurForm();
+  });
+  document.getElementById('pageError').addEventListener('click', e => {
+    if (e.target.closest('[data-action="retry"]')) init();
+  });
+
+  document.getElementById('prodSearch').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderProds, 200);
+  });
+  document.getElementById('prodCat').addEventListener('change', renderProds);
+  document.getElementById('prodType').addEventListener('change', renderProds);
+  document.getElementById('purMonth').addEventListener('change', renderPurch);
+
+  document.getElementById('prodBody').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]'); if (!btn) return;
+    const id = Number(btn.dataset.id);
+    if (btn.dataset.action === 'edit') location.href = 'add-product.html?id=' + encodeURIComponent(id);
+    else if (btn.dataset.action === 'delete') delProd(id);
+  });
+  document.getElementById('purBody').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action="delete-purchase"]'); if (!btn) return;
+    delPurch(Number(btn.dataset.id));
+  });
+
+  init();
+});
+
+async function fillCats() {
+  let cats = [];
+  try { cats = await Categories.get(); } catch (e) { showPageError(e.message || 'تعذّر تحميل الأقسام'); }
+  // أقسام موجودة فعلياً على منتجات قديمة تفضل ظاهرة في الفلتر حتى لو مش في القائمة الموحدة
+  const merged = [...new Set([...(cats || []), ...allProds.map(p => p.category).filter(Boolean)])];
+  const sel = document.getElementById('prodCat');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">كل الأقسام</option>' +
+    merged.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if (current && merged.includes(current)) sel.value = current;
+}
+
+// ── المنتجات ──────────────────────────────────────────────
+function matchesSearch(p, q) {
+  const tags = Array.isArray(p.tags) ? p.tags.join(' ') : (p.tags || '');
+  const hay = [p.name, p.category, p.brand, p.supplier_main, p.supplier, tags, p.barcode]
+    .filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+function renderProds() {
+  const q = document.getElementById('prodSearch').value.trim().toLowerCase();
+  const cat = document.getElementById('prodCat').value;
+  const type = document.getElementById('prodType').value;
+  let list = allProds;
+  if (q)    list = list.filter(p => matchesSearch(p, q));
+  if (cat)  list = list.filter(p => p.category === cat);
+  if (type) list = list.filter(p => normUnit(p.unit_type) === type);
+  document.getElementById('pgSub').textContent = `${allProds.length} منتج — معروض ${list.length}`;
+  if (!list.length) {
+    document.getElementById('prodBody').innerHTML =
+      `<tr><td colspan="10"><div class="empty"><span class="ei">📦</span><p>لا توجد منتجات</p></div></td></tr>`;
+    return;
+  }
+  document.getElementById('prodBody').innerHTML = list.map((p, i) => {
+    const active = isActive(p);
+    const low = active && Number(p.stock_quantity) <= (Number(p.min_stock_level) || 0);
+    const unit = normUnit(p.unit_type);
+    const status = !active ? '<span class="bdg bgy">⏸ موقوف</span>'
+      : low ? '<span class="bdg br3">⚠ ناقص</span>' : '<span class="bdg bg2">✓ متاح</span>';
+    return `<tr class="${active ? '' : 'row-inactive'}">
+      <td class="c-mu fs12">${i + 1}</td>
+      <td class="fw7">${esc(p.name)}${active ? '' : ' <span class="bdg bgy">موقوف</span>'}</td>
+      <td><span class="bdg bgy">${esc(p.category || '—')}</span></td>
+      <td><span class="bdg ${unit === 'piece' ? 'bb2' : 'ba2'}">${esc(unitLabel({ unit_type: unit }))}</span></td>
+      <td>${fCurrency(p.purchase_price)}</td>
+      <td class="fw7 c-tl">${fCurrency(p.selling_price)}</td>
+      <td class="${low ? 'c-rd fw9' : 'fw7'}">${esc(fNum(p.stock_quantity))} ${esc(unitLabel({ unit_type: unit }))}</td>
+      <td class="c-mu">${esc(fNum(p.min_stock_level || 0))}</td>
+      <td>${status}</td>
+      <td><div class="ta">
+        <button type="button" class="btn bgh bsm bsq" data-action="edit" data-id="${Number(p.id)}" aria-label="تعديل ${esc(p.name)}">✏️</button>
+        <button type="button" class="btn br bsm bsq" data-action="delete" data-id="${Number(p.id)}" aria-label="حذف ${esc(p.name)}">🗑</button>
+      </div></td></tr>`;
+  }).join('');
+}
+
+async function delProd(id) {
+  const p = allProds.find(x => Number(x.id) === id);
+  if (!p) { toast('المنتج غير موجود', 'error'); return; }
+  if (!await confirmDlg(`حذف "${p.name}" نهائياً؟`)) return;
+  try {
+    await Products.delete(id);
+    allProds = await Products.getAll();
+    await fillCats(); renderProds();
+    toast('تم الحذف', 'warning');
+  } catch (e) { toast(e.message || 'خطأ في الحذف', 'error'); }
+}
+
+// ── الواردات ──────────────────────────────────────────────
+async function renderPurch() {
+  const val = document.getElementById('purMonth').value;
+  const body = document.getElementById('purBody');
+  if (!/^\d{4}-\d{2}$/.test(val || '')) {
+    document.getElementById('purSub').textContent = 'اختر شهراً';
+    body.innerHTML = `<tr><td colspan="7"><div class="empty"><span class="ei">🚚</span><p>اختر شهراً لعرض الواردات</p></div></td></tr>`;
+    return;
+  }
+  const [y, m] = val.split('-').map(Number);
+  const range = monthRange(y, m);
+  const s = range.start || range.from || range[0];
+  const e = range.end || range.to || range[1];
+  try {
+    let list;
+    if (typeof Purchases.getAll === 'function') {
+      list = (await Purchases.getAll()).filter(x => x.date >= s && x.date <= e);
+    } else {
+      list = await Purchases.byRange(s, e);
+    }
+    const total = list.reduce((a, x) => a + (Number(x.quantity) * Number(x.unit_price) || 0), 0);
+    document.getElementById('purSub').textContent = list.length + ' وارد — إجمالي: ' + fCurrency(total);
+    if (!list.length) {
+      body.innerHTML = `<tr><td colspan="7"><div class="empty"><span class="ei">🚚</span><p>لا واردات</p></div></td></tr>`;
+      return;
+    }
+    body.innerHTML = [...list]
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .map(r => {
+        const pr = allProds.find(p => Number(p.id) === Number(r.product_id));
+        const unit = pr ? normUnit(pr.unit_type) : 'piece';
+        return `<tr>
+          <td class="fw7">${esc(pr ? pr.name : 'منتج محذوف')}</td>
+          <td>${esc(fNum(r.quantity))} ${esc(unitLabel({ unit_type: unit }))}</td>
+          <td>${fCurrency(r.unit_price)}</td>
+          <td class="fw7 c-tl">${fCurrency(Number(r.quantity) * Number(r.unit_price))}</td>
+          <td>${esc(r.supplier_name || '—')}</td>
+          <td>${esc(fD(r.date))}</td>
+          <td><button type="button" class="btn br bsm bsq" data-action="delete-purchase" data-id="${Number(r.id)}" aria-label="حذف وارد ${esc(pr ? pr.name : '')}">🗑</button></td>
+        </tr>`;
+      }).join('');
+  } catch (err) {
+    showPageError(err.message || 'تعذّر تحميل الواردات');
+    body.innerHTML = `<tr><td colspan="7"><div class="empty"><span class="ei">⛔</span><p>${esc(err.message || 'تعذّر تحميل الواردات')}</p></div></td></tr>`;
+  }
+}
+
+function renderLowAlert() {
+  // الموقوف لا يدخل النواقص
+  const low = allProds.filter(p => isActive(p) && Number(p.stock_quantity) <= (Number(p.min_stock_level) || 0));
+  const box = document.getElementById('lowAlertBox');
+  if (!low.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="alt alt-am mb4"><span style="font-size:20px">⚠️</span>
+    <div><div class="fw7">منتجات تحتاج تزويد (${low.length})</div>
+    <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">
+      ${low.map(p => `<span class="bdg br2">${esc(p.name)} (${esc(fNum(p.stock_quantity))} ${esc(unitLabel({ unit_type: normUnit(p.unit_type) }))})</span>`).join('')}
+    </div></div></div>`;
+}
+
+function purFormHtml() {
+  const sorted = [...allProds].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  return `<div class="fg"><label class="fl" for="pP">المنتج *</label>
+    <select id="pP" class="fi"><option value="">— اختر منتج —</option>
+      ${sorted.map(p => `<option value="${Number(p.id)}" data-price="${parseFloat(p.purchase_price) || 0}" data-unit="${esc(normUnit(p.unit_type))}">
+        ${esc(p.name)}${isActive(p) ? '' : ' (موقوف)'} (متاح: ${esc(fNum(p.stock_quantity))} ${esc(unitLabel({ unit_type: normUnit(p.unit_type) }))})</option>`).join('')}
+    </select></div>
+  <div class="fg2">
+    <div class="fg"><label class="fl" for="pQ">الكمية *</label>
+      <input id="pQ" class="fi" type="number" min="0" step="any" placeholder="0"/></div>
+    <div class="fg"><label class="fl" for="pPr">سعر الوحدة (ج.م)</label>
+      <input id="pPr" class="fi" type="number" min="0" step="0.01" placeholder="0"/></div>
+  </div>
+  <div class="fg"><label class="fl" for="pSp">المورد</label>
+    <input id="pSp" class="fi" placeholder="اسم المورد (اختياري)"/></div>
+  <div class="fg"><label class="fl" for="pDt">التاريخ *</label>
+    <input id="pDt" class="fi" type="date" required value="${esc(todayStr())}"/></div>
+  <div class="fg"><div class="tog-row">
+    <label class="tog"><input type="checkbox" id="pUp" checked aria-label="تحديث سعر الشراء في المنتج"/><span class="tog-s"></span></label>
+    <label class="fl" for="pUp" style="margin:0">تحديث سعر الشراء في المنتج</label>
+  </div></div>`;
+}
+
+function fillPurPrice(ov) {
+  const sel = ov.querySelector('#pP');
+  const o = sel.options[sel.selectedIndex];
+  if (o && o.dataset.price !== undefined && o.value) ov.querySelector('#pPr').value = o.dataset.price;
+  const q = ov.querySelector('#pQ');
+  q.step = (o && o.dataset.unit === 'piece') ? '1' : 'any';
+}
+
+function openPurForm() {
+  const ov = openModal('➕ وارد جديد / تزويد مخزن', purFormHtml(), async modal => {
+    const pid = parseInt(modal.querySelector('#pP').value, 10);
+    const qtyRaw = modal.querySelector('#pQ').value;
+    const priceRaw = modal.querySelector('#pPr').value;
+    const qty = parseFloat(qtyRaw);
+    const price = priceRaw === '' ? 0 : parseFloat(priceRaw);
+    const date = modal.querySelector('#pDt').value;
+    const prod = allProds.find(p => Number(p.id) === pid);
+
+    // تحقق: أي return هنا يسيب المودال مفتوح، وزر الحفظ بيرجع يتفعّل من finally في app.js
+    if (!pid || !prod) { toast('اختر منتجاً', 'warning'); modal.querySelector('#pP').focus(); return; }
+    if (qtyRaw === '' || !Number.isFinite(qty) || qty <= 0) { toast('الكمية يجب أن تكون أكبر من صفر', 'warning'); modal.querySelector('#pQ').focus(); return; }
+    if (normUnit(prod.unit_type) === 'piece' && !Number.isInteger(qty)) { toast('كمية القطعة يجب أن تكون عدداً صحيحاً', 'warning'); modal.querySelector('#pQ').focus(); return; }
+    if (!Number.isFinite(price) || price < 0) { toast('سعر الوحدة لا يمكن أن يكون سالباً', 'warning'); modal.querySelector('#pPr').focus(); return; }
+    if (!date) { toast('التاريخ مطلوب', 'warning'); modal.querySelector('#pDt').focus(); return; }
+
+    try {
+      await Purchases.add({
+        product_id: pid, quantity: qty,
+        unit_price: price,
+        supplier_name: modal.querySelector('#pSp').value.trim(),
+        date,
+        // سعر صفر لا يحدّث سعر الشراء (طبقة البيانات بتفرض ده كمان)
+        upd_price: modal.querySelector('#pUp').checked && price > 0
+      });
+    } catch (e) {
+      toast(e.message || 'خطأ في تسجيل الوارد', 'error');
+      return; // المودال يفضل مفتوح للتصحيح
+    }
+    allProds = await Products.getAll();
+    modal.remove();
+    await renderPurch(); renderLowAlert();
+    toast('تم تسجيل الوارد وتحديث المخزن ✓');
+  });
+  if (ov && ov.querySelector) {
+    ov.querySelector('#pP').addEventListener('change', () => fillPurPrice(ov));
+  }
+}
+
+// ── تصدير Excel للمنتجات ─────────────────────────────────
+function exportProdsXL() {
+  if (!allProds.length) { toast('لا توجد منتجات مسجلة', 'warning'); return; }
+
+  const rows = [...allProds].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'))
+    .map(p => {
+      const active = isActive(p);
+      const low = active && Number(p.stock_quantity) <= (Number(p.min_stock_level) || 0);
+      return {
+        name:           p.name,
+        barcode:        p.barcode || '—',
+        category:       p.category || '—',
+        unit_type:      unitLabel({ unit_type: normUnit(p.unit_type) }),
+        purchase_price: (Number(p.purchase_price) || 0).toFixed(2),
+        selling_price:  (Number(p.selling_price) || 0).toFixed(2),
+        margin:         p.selling_price && p.purchase_price
+                          ? (((p.selling_price - p.purchase_price) / p.selling_price) * 100).toFixed(1) + '%'
+                          : '—',
+        stock_quantity: p.stock_quantity,
+        min_stock_level: p.min_stock_level || 0,
+        status:         !active ? 'موقوف ⏸' : low ? 'ناقص ⚠' : 'متاح ✓',
+      };
+    });
+
+  const lowRows = rows.filter(r => r.status.startsWith('ناقص'));
+
+  XL.export(
+    rows,
+    ['اسم المنتج', 'الباركود', 'القسم', 'النوع', 'سعر الشراء', 'سعر البيع', 'هامش الربح%', 'المخزون', 'حد الأمان', 'الحالة'],
+    ['name', 'barcode', 'category', 'unit_type', 'purchase_price', 'selling_price', 'margin', 'stock_quantity', 'min_stock_level', 'status'],
+    'كل المنتجات',
+    'قائمة_المنتجات',
+    [{
+      name: 'النواقص',
+      rows: lowRows,
+      headers: ['اسم المنتج', 'القسم', 'المخزون', 'حد الأمان'],
+      keys: ['name', 'category', 'stock_quantity', 'min_stock_level'],
+    }]
+  );
+}
+
+async function delPurch(id) {
+  if (!await confirmDlg('حذف هذا الوارد؟ ⚠ سيتم خصم الكمية من المخزون تلقائياً')) return;
+  try {
+    await Purchases.delete(id);
+    allProds = await Products.getAll();
+    await renderPurch(); renderLowAlert();
+    toast('تم الحذف وخصم الكمية من المخزون', 'warning');
+  } catch (e) {
+    toast('خطأ في الحذف: ' + (e.message || e), 'error');
+  }
+}
+</script>
+</body>
+</html>
