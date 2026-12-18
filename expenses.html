@@ -348,7 +348,7 @@ function renderChartSales(mSales, y, m, days) {
       plugins: { legend: { position: 'top', labels: { font: { size: 12 }, color: lc } },
         tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fCurrency(ctx.raw) } } },
       scales: { x: { grid: { color: gc }, ticks: { color: tc, font: { size: 11 } } },
-                y: { grid: { color: gc }, ticks: { color: tc, callback: v => v.toFixed(0) + ' ج' } } } }
+                y: { grid: { color: gc }, ...moneyAxis(dayTotals.flatMap(t => [t.net, t.profit]), tc) } } }
   });
 }
 
@@ -419,7 +419,7 @@ function renderChartCompare() {
       plugins: { legend: { position: 'top', labels: { font: { size: 12 }, color: lc } },
         tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fCurrency(ctx.raw) } } },
       scales: { x: { grid: { color: gc }, ticks: { color: tc } },
-                y: { grid: { color: gc }, ticks: { color: tc, callback: v => v.toFixed(0) + ' ج' } } } }
+                y: { grid: { color: gc }, ...moneyAxis(mt.flatMap(t => [t.net, t.expenses, t.netProfit]), tc) } } }
   });
 }
 
@@ -548,7 +548,7 @@ function renderChartHour(mSales) {
     options: { responsive: true, plugins: { legend: { display: false },
       tooltip: { callbacks: { label: ctx => fCurrency(ctx.raw) } } },
       scales: { x: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 } } },
-                y: { grid: { color: gc }, ticks: { color: tc, callback: v => v.toFixed(0) + ' ج' } } } }
+                y: { grid: { color: gc }, ...moneyAxis(hours, tc) } } }
   });
 }
 

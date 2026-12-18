@@ -169,7 +169,7 @@ const esc = v => (typeof escapeHtml === 'function')
   ? String(escapeHtml(String(v ?? '')))
   : String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
 const money = v => (typeof fCurrency === 'function') ? fCurrency(num(v)) : num(v).toFixed(2) + ' ج';
-const round2 = v => (typeof fNum === 'function') ? fNum(num(v)) : Math.round(num(v) * 100) / 100;
+// round2 وclampDiscount وsaleTotals وvalidateQty من app.js (Calc) — لا إعادة تعريف هنا
 const isWeight = p => !!p && (p.unit_type === 'weight' || p.unit_type === 'liter');
 function uLabel(p) {
   try {
@@ -180,11 +180,6 @@ function uLabel(p) {
   } catch (e) { /* fall through */ }
   return p && p.unit_type === 'weight' ? 'كجم' : p && p.unit_type === 'liter' ? 'لتر' : 'قطعة';
 }
-function clampDiscount(total, d) {
-  if (typeof Calc !== 'undefined' && Calc && typeof Calc.clampDiscount === 'function')
-    return num(Calc.clampDiscount(num(total), num(d)));
-  return Math.min(Math.max(0, num(d)), Math.max(0, num(total)));
-}
 function cartCalcItems() {
   return cart.map(x => ({
     product_id: x.p.id, product_name: x.p.name, qty: x.qty, unit_type: x.p.unit_type,
@@ -192,36 +187,6 @@ function cartCalcItems() {
     cost: num(x.p.purchase_price), purchase_price: num(x.p.purchase_price),
     total: x.total
   }));
-}
-function saleTotals(items, discount) {
-  if (typeof Calc !== 'undefined' && Calc && typeof Calc.saleTotals === 'function') {
-    const t = Calc.saleTotals(items, discount) || {};
-    const total = num(t.total_amount ?? t.total ?? t.subtotal);
-    const disc  = clampDiscount(total, t.discount ?? discount);
-    return {
-      total_amount: round2(total),
-      discount: round2(disc),
-      net_amount: round2(t.net_amount ?? t.net ?? t.final_amount ?? t.final ?? (total - disc)),
-      total_profit: round2(t.total_profit ?? t.profit ?? t.net_profit ?? t.netProfit)
-    };
-  }
-  const total = items.reduce((s, x) => s + num(x.price) * num(x.qty), 0);
-  const cost  = items.reduce((s, x) => s + num(x.cost) * num(x.qty), 0);
-  const disc  = clampDiscount(total, discount);
-  return { total_amount: round2(total), discount: round2(disc),
-           net_amount: round2(total - disc), total_profit: round2(total - cost - disc) };
-}
-function validateQty(product, qty) {
-  if (typeof Calc !== 'undefined' && Calc && typeof Calc.validateQty === 'function')
-    return Calc.validateQty(product, qty); // يرمي عند الخطأ
-  // احتياطي فقط لو طبقة البيانات لم تُحمَّل بعد
-  if (!product || product.is_active === false) throw new Error('المنتج غير متاح للبيع');
-  if (isWeight(product)) {
-    if (!(qty >= 0.01) || Math.abs(qty * 100 - Math.round(qty * 100)) > 1e-9)
-      throw new Error('الوزن بدقة 0.01 وبحد أدنى 0.01');
-  } else if (!Number.isInteger(qty) || qty < 1) throw new Error('الكمية بالقطعة عدد صحيح');
-  if (!product.allow_oversell && qty > num(product.stock_quantity))
-    throw new Error('لا يوجد مخزون كافٍ (متاح: ' + num(product.stock_quantity) + ')');
 }
 const saleNet = s => round2(s.net_amount ?? s.final_amount ?? (num(s.total_amount) - num(s.discount)));
 const saleReturned = s => round2(s.returned_amount ?? s.refund_amount ?? s.return_amount ?? 0);

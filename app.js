@@ -1168,6 +1168,20 @@ const Backup = {
 // ══════════════════════════════════════════════════════════
 function fCurrency(v) { return (parseFloat(v) || 0).toFixed(2) + ' ج'; }
 function fNum(v) { return round2(parseFloat(v) || 0); }
+
+/** محور مبالغ للرسوم: خطوة صحيحة لا تكرر التسميات عند القيم الصغيرة/الصفرية. */
+function moneyAxis(values, color) {
+  const max = Math.max(0, ...(values || []).map(v => Number(v) || 0));
+  const rawStep = Math.max(1, max / 5);
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= rawStep) || 10 * mag;
+  return {
+    beginAtZero: true,
+    suggestedMax: Math.max(step * 5, Math.ceil(max / step) * step),
+    ticks: { color, stepSize: step, precision: 0, maxTicksLimit: 6,
+             callback: v => Math.round(v).toLocaleString('ar-EG') + ' ج' },
+  };
+}
 function unitLabel(p) {
   const u = normalizeUnit(p && p.unit_type);
   return u === 'weight' ? 'كجم' : u === 'liter' ? 'لتر' : 'قطعة';

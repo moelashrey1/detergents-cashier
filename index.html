@@ -108,10 +108,6 @@ function totals(sales = [], exps = []) {
 }
 const unitText = u => u === 'weight' ? 'كجم' : u === 'liter' ? 'لتر' : 'قطعة';
 
-// تاريخ محلي YYYY-MM-DD من مكوّنات محلية (لا toISOString/UTC)
-function localDateStr(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 document.addEventListener('click', async e => {
   const btn = e.target.closest('[data-action]');
@@ -271,8 +267,10 @@ function renderWeekChart(sales, today, ty, tm, td) {
   canvas.style.display = '';
 
   // آخر 7 أيام بالتاريخ المحلي انطلاقًا من todayStr()
-  const days7 = Array.from({ length: 7 }, (_, i) =>
-    localDateStr(new Date(ty, tm - 1, td - 6 + i)));
+  const days7 = Array.from({ length: 7 }, (_, i) => {
+    const dt = new Date(Date.UTC(ty, tm - 1, td - 6 + i));
+    return dt.toISOString().slice(0, 10);
+  });
   const data7 = days7.map(d =>
     r2(totals(sales.filter(s => s.date && String(s.date).startsWith(d))).net));
   const labels7 = days7.map(d => fDWeek(d));
@@ -288,7 +286,7 @@ function renderWeekChart(sales, today, ty, tm, td) {
     options: { responsive: true, plugins: { legend: { display: false },
       tooltip: { callbacks: { label: ctx => fCurrency(ctx.raw) } } },
       scales: { x: { grid: { color: gridC }, ticks: { color: tickC } },
-                y: { grid: { color: gridC }, ticks: { color: tickC, callback: v => v.toFixed(0) + ' ج' } } } }
+                y: { grid: { color: gridC }, ...moneyAxis(data7, tickC) } } }
   });
 }
 </script>

@@ -1,10 +1,10 @@
-/* sw.js | محل المنظفات | كاش ثابت الإصدار cashier-v5
+/* sw.js | محل المنظفات | كاش ثابت الإصدار cashier-v6
    • precache لكل الملفات المحلية (فشل ملف واحد لا يُسقط الباقي).
    • صفحات HTML: network-first مع fallback للكاش.
    • أصول محلية: cache-first مع تحديث من الشبكة عند الغياب.
    • تفعيل فوري + تنظيف الكاش القديم. لا ابتلاع صامت للأخطاء. */
 
-const CACHE_NAME = 'cashier-v5';
+const CACHE_NAME = 'cashier-v6';
 
 const PRECACHE = [
   './',
